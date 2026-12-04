@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { MapContainer, TileLayer, CircleMarker, Circle, Marker, Rectangle, Popup, Tooltip } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { RefreshCw, Radiation, Plane, Newspaper, ShieldAlert, Shield, Video, Activity, AlertTriangle, ExternalLink, Zap, Waves, Globe2, Bug, ArrowUp, ArrowDown, ArrowRight, ScanEye } from 'lucide-react';
+import { RefreshCw, Radiation, Plane, Newspaper, ShieldAlert, Shield, Video, Activity, AlertTriangle, ExternalLink, Zap, Waves, Globe2, Bug, ListChecks, ArrowUp, ArrowDown, ArrowRight, ScanEye } from 'lucide-react';
 import { useFrigate, LABELS_DE } from '../../hooks/useFrigate';
 import { useLage, LEVEL_STYLES, LageIndicator } from '../../hooks/useLage';
 import { useGuardian, GUARDIAN_STYLES } from '../../hooks/useGuardian';
@@ -266,6 +266,9 @@ export const LageBoardView: React.FC = () => {
                 </div>
                 <div className="ml-auto flex items-center gap-2">
                     <span className="text-2xl font-bold text-cyan-200 hud-glow tabular-nums">{new Date(now).toLocaleTimeString('de-DE')}</span>
+                    <Link to="/notfall" className={clsx('hud-btn px-3 py-2 text-xs flex items-center gap-1.5', level !== undefined && level <= 2 && 'border-red-500 text-red-200 hud-blink')}>
+                        <ListChecks className="w-4 h-4" />Checklisten
+                    </Link>
                     <Link to="/cameras" className="hud-btn px-3 py-2 text-xs flex items-center gap-1.5"><Video className="w-4 h-4" />Kameras</Link>
                     <button onClick={doRefresh} className="hud-btn px-3 py-2 text-xs flex items-center gap-1.5" title="Alle Quellen neu abrufen">
                         <RefreshCw className={clsx('w-4 h-4', busy && 'animate-spin')} />Scan

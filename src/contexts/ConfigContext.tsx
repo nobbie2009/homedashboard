@@ -204,6 +204,7 @@ export interface AppConfig {
     guardian?: GuardianConfig;
     cameraBoard?: CameraBoardConfig;
     frigate?: FrigateConfig;
+    notfall?: NotfallConfig;
     printer?: {
         /** Basis-URL der Pi-API; leer = http://192.168.178.178:8765 */
         url?: string;
@@ -229,6 +230,20 @@ export interface LageHaAction {
     /** nur bei type 'blink' */
     entity?: string;
     seconds?: number;
+}
+
+export interface NotfallShelter {
+    id: string; name: string; kind?: string; address?: string; phone?: string;
+    places?: string; pets?: boolean | null; note?: string;
+}
+
+export interface NotfallConfig {
+    /** Eigener Text je Liste (abc, krieg, ausweichen); leer = Voreinstellung */
+    lists?: Record<string, string>;
+    /** Unterkünfte; fehlt = Voreinstellung */
+    shelters?: NotfallShelter[];
+    /** Notruf und Kontakte; fehlt = Voreinstellung */
+    contacts?: { name: string; phone: string }[];
 }
 
 export interface FrigateConfig {

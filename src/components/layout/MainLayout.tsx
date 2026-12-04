@@ -24,7 +24,7 @@ import { GuardianHeaderButton } from '../GuardianHeaderButton';
 const SCREENSAVER_NIGHT_IDLE_MS = 180000; // 3 minutes (clock screensaver fallback)
 const SCREENSAVER_CHECK_INTERVAL = 10000; // 10 seconds
 const IDLE_REDIRECT_MS = 180000; // 3 minutes
-const IDLE_EXEMPT = ['/lage', '/cameras'];
+const IDLE_EXEMPT = ['/lage', '/cameras', '/notfall'];
 
 export interface LayoutOutletContext {
     /** Ziel für `createPortal`, um Buttons in den Header zu legen. */

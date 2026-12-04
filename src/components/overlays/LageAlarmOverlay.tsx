@@ -1,5 +1,6 @@
 import React from 'react';
 import { format } from 'date-fns';
+import { useNavigate } from 'react-router-dom';
 import { ShieldAlert, X } from 'lucide-react';
 import { getApiUrl, fetchWithTimeout } from '../../utils/api';
 import { useSecurity } from '../../contexts/SecurityContext';
@@ -20,6 +21,7 @@ const writeAck = (id: string) => {
  * nicht quittierten Alarm beim Start nach.
  */
 export const LageAlarmOverlay: React.FC<{ onShow?: () => void }> = ({ onShow }) => {
+    const navigate = useNavigate();
     const { deviceId } = useSecurity();
     const [alarm, setAlarm] = React.useState<LageAlarmPayload | null>(null);
 
@@ -91,6 +93,13 @@ export const LageAlarmOverlay: React.FC<{ onShow?: () => void }> = ({ onShow }) 
                         Eigene Einschätzung des Dashboards – keine amtliche Warnung. Maßgeblich sind NINA,
                         Sirenen, Cell Broadcast, Radio und die Anweisungen der Behörden. Details in der Kachel „Lage-Index“.
                     </div>
+                    <button
+                        onClick={() => { close(); navigate('/notfall'); }}
+                        className="block w-full py-3 rounded-xl text-center text-lg font-bold border-2"
+                        style={{ borderColor: st.hex, color: st.hex }}
+                    >
+                        Notfall-Checkliste öffnen
+                    </button>
                     <button
                         onClick={close}
                         className="w-full mt-2 py-4 rounded-xl text-white text-xl font-bold"

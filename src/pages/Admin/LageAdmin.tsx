@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { ShieldAlert, BellRing, Home as HomeIcon, Plus, Trash2, CalendarRange, PlayCircle, PlugZap, Shield, Search, Video } from 'lucide-react';
+import { ShieldAlert, BellRing, Home as HomeIcon, Plus, Trash2, CalendarRange, PlayCircle, PlugZap, Shield, Search, Video, ListChecks } from 'lucide-react';
+import { useNotfall } from '../../hooks/useNotfall';
+import type { NotfallShelter } from '../../contexts/ConfigContext';
 import { useConfig, LageConfig, LageHaAction, GuardianConfig, CameraBoardConfig, FrigateConfig } from '../../contexts/ConfigContext';
 import { GUARDIAN_STYLES } from '../../hooks/useGuardian';
 import { useSecurity } from '../../contexts/SecurityContext';
@@ -183,6 +185,35 @@ export const LageAdmin: React.FC = () => {
         const d = await post('/api/frigate/check', {}, 'frigate', 15000);
         if (d) say('frigate', `✓ Frigate erreichbar (Version ${d.version})`);
     };
+    const notfallCfg = config.notfall || {};
+    const { data: notfallData, reload: reloadNotfall } = useNotfall();
+    const [notfallTab, setNotfallTab] = useState('abc');
+    const [listText, setListText] = useState<Record<string, string>>({});
+    const shelters: NotfallShelter[] = notfallCfg.shelters || notfallData?.shelters || [];
+    const contacts = notfallCfg.contacts || notfallData?.contacts || [];
+    const updateNotfall = (partial: Record<string, unknown>) => {
+        updateConfig({ notfall: { ...notfallCfg, ...partial } });
+        setTimeout(reloadNotfall, 800);
+    };
+    const currentText = (id: string) => {
+        if (listText[id] !== undefined) return listText[id];
+        if (notfallCfg.lists?.[id]) return notfallCfg.lists[id];
+        const l = notfallData?.lists.find(x => x.id === id);
+        return l ? l.sections.map(sec => `## ${sec.title}\n${sec.items.map(i => `- ${i.text}${i.note ? ` | ${i.note}` : ''}`).join('\n')}`).join('\n') : '';
+    };
+    const saveList = (id: string) => updateNotfall({ lists: { ...(notfallCfg.lists || {}), [id]: listText[id] ?? currentText(id) } });
+    const resetListText = async (id: string) => {
+        if (!window.confirm('Eigenen Text verwerfen und die Voreinstellung wiederherstellen?')) return;
+        const lists = { ...(notfallCfg.lists || {}) };
+        delete lists[id];
+        setListText(t => { const n = { ...t }; delete n[id]; return n; });
+        updateNotfall({ lists });
+    };
+    const setShelter = (i: number, partial: Partial<NotfallShelter>) =>
+        updateNotfall({ shelters: shelters.map((s, j) => (j === i ? { ...s, ...partial } : s)) });
+    const setContact = (i: number, partial: Partial<{ name: string; phone: string }>) =>
+        updateNotfall({ contacts: contacts.map((c, j) => (j === i ? { ...c, ...partial } : c)) });
+
     const extras = lage.extras || {};
     const updateExtras = (partial: Partial<NonNullable<LageConfig['extras']>>) => update({ extras: { ...extras, ...partial } });
 
@@ -422,6 +453,86 @@ export const LageAdmin: React.FC = () => {
                                         style={{ backgroundColor: GUARDIAN_STYLES[l].hex }}>{l}</span>
                                     <input className={inputClass} value={guardian.labels?.[String(l)] || ''} placeholder={GUARDIAN_STYLES[l].label}
                                         onChange={e => updateGuardian({ labels: { ...(guardian.labels || {}), [String(l)]: e.target.value } })} />
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {/* Notfall-Checklisten */}
+            <section>
+                <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-2 flex items-center gap-2">
+                    <ListChecks className="w-5 h-5" /> Notfall-Checklisten
+                </h3>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mb-4 max-w-3xl">
+                    Seite „Checklisten“ im Lage-Board (und im LAGE-Alarm). Texte je Liste: <code>## Abschnitt</code>, darunter
+                    <code> - Punkt</code> oder <code>- Punkt | Hinweis</code>. Haken bleiben erhalten, solange der Text eines Punkts gleich bleibt.
+                </p>
+                <div className="max-w-3xl space-y-6">
+                    <div>
+                        <div className="flex gap-2 mb-2">
+                            {(notfallData?.lists || []).map(l => (
+                                <button key={l.id} onClick={() => setNotfallTab(l.id)}
+                                    className={`${btnClass} ${notfallTab === l.id ? '!bg-blue-600 text-white' : ''}`}>
+                                    {l.title}{notfallCfg.lists?.[l.id] ? ' ✎' : ''}
+                                </button>
+                            ))}
+                        </div>
+                        <textarea className={`${inputClass} font-mono text-xs h-72`} value={currentText(notfallTab)}
+                            onChange={e => setListText(t => ({ ...t, [notfallTab]: e.target.value }))} />
+                        <div className="flex gap-2 mt-2">
+                            <button className={btnClass} onClick={() => saveList(notfallTab)}>Speichern</button>
+                            {notfallCfg.lists?.[notfallTab] && <button className={btnClass} onClick={() => resetListText(notfallTab)}>Voreinstellung wiederherstellen</button>}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div className="flex items-center justify-between mb-2">
+                            <label className={labelClass}>Unterkünfte / Ausweichquartiere</label>
+                            <button className={btnClass} onClick={() => updateNotfall({ shelters: [...shelters, { id: `u${Date.now()}`, name: 'Neue Unterkunft', kind: 'Ausweichquartier' }] })}>
+                                <Plus className="w-4 h-4" /> Hinzufügen
+                            </button>
+                        </div>
+                        <div className="space-y-3">
+                            {shelters.map((s, i) => (
+                                <div key={s.id || i} className="grid md:grid-cols-6 gap-2 rounded-lg p-3 bg-slate-100 dark:bg-slate-800/60">
+                                    <input className={`${inputClass} md:col-span-3`} defaultValue={s.name} placeholder="Name" onBlur={e => setShelter(i, { name: e.target.value })} />
+                                    <input className={`${inputClass} md:col-span-2`} defaultValue={s.kind || ''} placeholder="Art (Schutzraum, Familie …)" onBlur={e => setShelter(i, { kind: e.target.value })} />
+                                    <button className={`${btnClass} justify-center`} title="Entfernen"
+                                        onClick={() => window.confirm(`„${s.name}“ entfernen?`) && updateNotfall({ shelters: shelters.filter((_, j) => j !== i) })}>
+                                        <Trash2 className="w-4 h-4" />
+                                    </button>
+                                    <input className={`${inputClass} md:col-span-3`} defaultValue={s.address || ''} placeholder="Adresse (für die Route)" onBlur={e => setShelter(i, { address: e.target.value })} />
+                                    <input className={`${inputClass} md:col-span-2`} defaultValue={s.phone || ''} placeholder="Telefon" onBlur={e => setShelter(i, { phone: e.target.value })} />
+                                    <input className={inputClass} defaultValue={s.places || ''} placeholder="Plätze" onBlur={e => setShelter(i, { places: e.target.value })} />
+                                    <select className={`${inputClass} md:col-span-2`} value={s.pets === true ? 'ja' : s.pets === false ? 'nein' : '?'}
+                                        onChange={e => setShelter(i, { pets: e.target.value === 'ja' ? true : e.target.value === 'nein' ? false : null })}>
+                                        <option value="?">Katzen: unklar</option>
+                                        <option value="ja">Katzen willkommen</option>
+                                        <option value="nein">keine Haustiere</option>
+                                    </select>
+                                    <input className={`${inputClass} md:col-span-4`} defaultValue={s.note || ''} placeholder="Hinweis" onBlur={e => setShelter(i, { note: e.target.value })} />
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div className="flex items-center justify-between mb-2">
+                            <label className={labelClass}>Notruf und Kontakte</label>
+                            <button className={btnClass} onClick={() => updateNotfall({ contacts: [...contacts, { name: 'Neuer Kontakt', phone: '' }] })}>
+                                <Plus className="w-4 h-4" /> Hinzufügen
+                            </button>
+                        </div>
+                        <div className="space-y-2">
+                            {contacts.map((c, i) => (
+                                <div key={`${c.name}-${i}`} className="flex gap-2">
+                                    <input className={inputClass} defaultValue={c.name} placeholder="Name" onBlur={e => setContact(i, { name: e.target.value })} />
+                                    <input className={`${inputClass} max-w-[200px]`} defaultValue={c.phone} placeholder="Telefon" onBlur={e => setContact(i, { phone: e.target.value })} />
+                                    <button className={btnClass} title="Entfernen" onClick={() => updateNotfall({ contacts: contacts.filter((_, j) => j !== i) })}>
+                                        <Trash2 className="w-4 h-4" />
+                                    </button>
                                 </div>
                             ))}
                         </div>

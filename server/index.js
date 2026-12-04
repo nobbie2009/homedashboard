@@ -27,6 +27,7 @@ import * as lage from './lageService.js';
 import * as guardian from './guardian.js';
 import * as cameraBoard from './cameras.js';
 import * as frigate from './frigate.js';
+import * as notfall from './notfall.js';
 import { Readable } from 'stream';
 
 const app = express();
@@ -2466,6 +2467,46 @@ app.get('/api/cameras/stream/:entityId', async (req, res) => {
     }
 });
 
+// --- NOTFALL-CHECKLISTEN ---
+app.get('/api/notfall', (req, res) => {
+    res.json(notfall.getAll());
+});
+
+app.get('/api/notfall/default/:id', (req, res) => {
+    const text = notfall.defaultText(req.params.id);
+    if (text === null) return res.status(404).json({ error: 'Unbekannte Liste' });
+    res.json({ text });
+});
+
+app.post('/api/notfall/check', (req, res) => {
+    try {
+        const { list, item, checked } = req.body || {};
+        const device = security.getDevice(req.headers['x-device-id']);
+        res.json({ checked: notfall.setChecked(String(list), String(item), checked === true, device?.name || null) });
+    } catch (e) {
+        res.status(e.status || 500).json({ error: e.message });
+    }
+});
+
+app.post('/api/notfall/reset', (req, res) => {
+    try {
+        res.json({ checked: notfall.resetList(String(req.body?.list)) });
+    } catch (e) {
+        res.status(e.status || 500).json({ error: e.message });
+    }
+});
+
+app.post('/api/notfall/print', async (req, res) => {
+    try {
+        const zettel = notfall.slipFor(String(req.body?.list), { onlyOpen: req.body?.onlyOpen === true });
+        await printer.printSlip(appConfig, zettel);
+        res.json({ success: true, zeilen: zettel.zeilen.length });
+    } catch (e) {
+        if (e instanceof printer.PrinterError) return sendPrinterError(res, e);
+        res.status(e.status || 500).json({ error: e.message });
+    }
+});
+
 // Frigate: letzte KI-Erkennungen (nur lesend)
 app.get('/api/frigate/events', async (req, res) => {
     try {
@@ -2769,6 +2810,7 @@ app.listen(PORT, '0.0.0.0', () => { // Bind to 0.0.0.0 for external access
         broadcast: broadcastEvent,
     });
     frigate.initFrigate({ getConfig: () => appConfig });
+    notfall.initNotfall({ getConfig: () => appConfig, broadcast: broadcastEvent });
     cameraBoard.initCameraBoard({
         getConfig: () => appConfig,
         getGuardian: () => guardian.getSnapshot(),
