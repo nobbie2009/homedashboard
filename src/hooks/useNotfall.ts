@@ -12,6 +12,11 @@ export interface Shelter {
 export interface Contact { name: string; phone: string }
 export type CheckedMap = Record<string, Record<string, { at: number; by: string | null }>>;
 
+export interface AutoPrintStatus {
+    enabled: boolean; vorrat: boolean; nina: boolean;
+    last: { level: number; spannung: boolean; abc: boolean; at: number; reason: string | null; pending?: boolean; error?: string } | null;
+}
+
 export interface NotfallData {
     lists: NotfallList[];
     shelters: Shelter[];
@@ -24,6 +29,16 @@ export function useNotfall() {
     const { deviceId } = useSecurity();
     const [data, setData] = useState<NotfallData | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [autoPrint, setAutoPrint] = useState<AutoPrintStatus | null>(null);
+
+    const loadAuto = useCallback(async () => {
+        if (!deviceId) return;
+        try {
+            const res = await fetchWithTimeout(`${getApiUrl()}/api/notfall/autoprint`, { headers: { 'x-device-id': deviceId } });
+            if (res.ok) setAutoPrint(await res.json());
+        } catch { /* nur Anzeige */ }
+    }, [deviceId]);
+    useEffect(() => { loadAuto(); }, [loadAuto]);
     const headers = { 'x-device-id': deviceId, 'Content-Type': 'application/json' };
 
     const load = useCallback(async () => {
@@ -49,8 +64,9 @@ export function useNotfall() {
                 setData(d => (d ? { ...d, checked } : d));
             } catch { /* ignorieren */ }
         });
+        src.addEventListener('notfall-druck', () => { loadAuto(); });
         return () => src.close();
-    }, [deviceId]);
+    }, [deviceId, loadAuto]);
 
     const post = async (path: string, body: unknown) => {
         const res = await fetchWithTimeout(`${getApiUrl()}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }, 45_000);
@@ -82,6 +98,7 @@ export function useNotfall() {
     };
 
     const print = (list: string, onlyOpen: boolean) => post('/api/notfall/print', { list, onlyOpen });
+    const printMappe = (): Promise<{ printed: string[] }> => post('/api/notfall/print-mappe', {});
 
-    return { data, error, reload: load, toggle, reset, print };
+    return { data, error, reload: load, toggle, reset, print, printMappe, autoPrint };
 }

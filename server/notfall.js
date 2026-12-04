@@ -277,6 +277,214 @@ export function slipFor(listId, { onlyOpen = false } = {}) {
     return { title: list.title, untertitel: new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin' }), zeilen: zeilen.slice(1) };
 }
 
+// ---------------------------------------------------------------------------
+// Automatischer Druck der Notfallmappe (für den Fall, dass später der Strom fehlt)
+// ---------------------------------------------------------------------------
+
+const SPANNUNG = /spannungsfall|verteidigungsfall|bündnisfall|buendnisfall|(?:artikel|art\.)\s*5\b/i;
+const ABC = /strahlung|radioaktiv|radiolog|bfs|abc|cbrn|chemi|gefahrstoff|kernkraft|atom/i;
+
+/** Was an der Lage druckrelevant ist. */
+export function lageTrigger(snap) {
+    if (!snap || !snap.level) return null;
+    const floors = Array.isArray(snap.floors) ? snap.floors : [];
+    const text = (f) => `${f.source || ''} ${f.reason || ''}`;
+    return {
+        level: snap.level,
+        spannung: floors.some(f => SPANNUNG.test(text(f))),
+        abc: floors.some(f => ABC.test(text(f))),
+    };
+}
+
+/**
+ * Soll jetzt gedruckt werden? Druckt bei LAGE ≤ 2 oder Spannungs-/Verteidigungsfall,
+ * erneut bei weiterer Verschärfung (2 → 1, Spannungsfall oder ABC kommt hinzu).
+ * Liefert { arm } zum Zurücksetzen, sobald sich die Lage entspannt hat.
+ */
+export function autoPrintDecision(t, last) {
+    if (!t) return { print: false };
+    const active = t.level <= 2 || t.spannung;
+    if (!active) return { print: false, rearm: !!last };
+    if (!last) return { print: true, reason: t.spannung && t.level > 2 ? 'Spannungsfall' : `LAGE ${t.level}` };
+    if (t.level < last.level) return { print: true, reason: `LAGE ${last.level} → ${t.level}` };
+    if (t.spannung && !last.spannung) return { print: true, reason: 'Spannungs-/Verteidigungsfall' };
+    if (t.abc && !last.abc) return { print: true, reason: 'ABC-Lage' };
+    return { print: false };
+}
+
+export function autoPrintConfig() {
+    const c = deps?.getConfig()?.notfall?.autoPrint || {};
+    return { enabled: c.enabled !== false, vorrat: c.vorrat !== false, nina: c.nina !== false };
+}
+
+// ---------------------------------------------------------------------------
+// NINA-Warnungen
+// ---------------------------------------------------------------------------
+
+const fmtTime = (t) => (t ? new Date(t).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+const MSG_TYPES = { Alert: 'Warnung', Update: 'Aktualisierung', Cancel: 'Entwarnung' };
+const SEVERITY = { Extreme: 'extreme Gefahr', Severe: 'schwere Gefahr', Moderate: 'Gefahr', Minor: 'geringe Gefahr' };
+
+/** Bevölkerungswarnungen aus der Lage: lokal (ohne Wetter) und bundesweite mit Lage-Wirkung. */
+export function ninaWarnings(snap) {
+    const o = snap?.official || {};
+    const local = (o.ninaLocal || []).filter(w => w && w.id && !w.weather).map(w => ({ ...w, scope: 'Region' }));
+    const national = (o.ninaNational || []).filter(w => w && w.id).map(w => ({ ...w, scope: 'bundesweit' }));
+    const seen = new Set();
+    return [...local, ...national].filter(w => !seen.has(w.id) && seen.add(w.id));
+}
+
+/** Zeilen einer Warnung; `d` = Volltext (fetchNinaDetail), sonst nur Überschrift. */
+export function ninaLines(w, d = null) {
+    const z = [];
+    const type = MSG_TYPES[d?.msgType || w.msgType] || null;
+    z.push(`${type ? `${type.toUpperCase()}: ` : ''}${d?.headline || w.headline || w.title || 'Warnung'}`);
+    const meta = [SEVERITY[d?.severity || w.severity] || d?.severity || w.severity, w.scope, fmtTime(d?.sent || w.sent)].filter(Boolean);
+    if (meta.length) z.push(meta.join(' · '));
+    if (d?.areas?.length) z.push(`Gebiet: ${d.areas.slice(0, 6).join(', ')}${d.areas.length > 6 ? ' …' : ''}`);
+    if (d?.description?.length) z.push('', ...d.description);
+    if (d?.instruction?.length) z.push('', 'HANDLUNGSEMPFEHLUNG', ...d.instruction.map(l => (l.startsWith('- ') ? l : `> ${l}`)));
+    if (d?.sender) z.push('', `Quelle: ${d.sender}`);
+    if (d?.expires) z.push(`Gültig bis: ${fmtTime(d.expires)}`);
+    if (!d) z.push('(Volltext nicht abrufbar – siehe NINA-App)');
+    return z;
+}
+
+async function ninaDetail(w) {
+    if (!deps?.fetchNinaDetail) return null;
+    try { return await deps.fetchNinaDetail(w.id); } catch { return null; }
+}
+
+/** Ein Zettel mit allen aktuellen Warnungen (für die Notfallmappe). */
+export async function ninaSlip(snap) {
+    const list = ninaWarnings(snap);
+    const zeilen = [];
+    for (const w of list) {
+        if (zeilen.length) zeilen.push('', '-----');
+        zeilen.push(...ninaLines(w, await ninaDetail(w)));
+    }
+    if (!zeilen.length) zeilen.push('Zurzeit keine Bevölkerungswarnung für die Region.', 'Warnungen verfolgen: NINA, Cell Broadcast, Radio, Sirenen.');
+    return { title: 'NINA-Warnungen', untertitel: `Stand ${fmtTime(Date.now())}`, zeilen };
+}
+
+/** Neue Warnungen einzeln drucken (jede nur einmal). */
+export async function printNewNina(snap) {
+    const printed = (state.ninaPrinted ||= {});
+    const now = Date.now();
+    for (const [id, at] of Object.entries(printed)) if (now - at > 30 * 86400000) delete printed[id];
+    const fresh = ninaWarnings(snap).filter(w => !printed[w.id]);
+    const out = [];
+    for (const w of fresh) {
+        const d = await ninaDetail(w);
+        if (d?.status && !/^actual$/i.test(d.status)) { printed[w.id] = now; continue; } // Test-/Übungsmeldungen
+        await deps.printSlip({ title: 'NINA-Warnung', untertitel: `gedruckt ${fmtTime(now)}`, zeilen: ninaLines(w, d) });
+        printed[w.id] = now;
+        saveState();
+        out.push(w.id);
+    }
+    return out;
+}
+
+/** Zettel der Notfallmappe in Druckreihenfolge (ohne NINA, das ist asynchron). */
+export function mappeSlips(t = null, { vorrat = true } = {}) {
+    const order = t?.abc ? ['abc', 'krieg', 'ausweichen'] : ['krieg', 'ausweichen', 'abc'];
+    const slips = order.map(id => ({ id, zettel: slipFor(id) }));
+    if (vorrat && deps?.vorratSlip) slips.push({ id: 'vorrat', zettel: deps.vorratSlip() });
+    return slips;
+}
+
+let printing = false;
+
+/** Alle Zettel drucken; bereits gedruckte (done) werden übersprungen. */
+export async function printMappe(t = null, { done = [], reason = null, snap = null } = {}) {
+    if (!deps?.printSlip) throw new Error('Drucker nicht verfügbar');
+    const { vorrat, nina } = autoPrintConfig();
+    const printed = [...done];
+    const slips = mappeSlips(t, { vorrat });
+    // Amtliche Warnungen zuerst
+    if (nina && !printed.includes('nina')) {
+        slips.unshift({ id: 'nina', zettel: await ninaSlip(snap) });
+        // ab jetzt gelten die enthaltenen Warnungen als gedruckt
+        const p = (state.ninaPrinted ||= {});
+        for (const w of ninaWarnings(snap)) p[w.id] ||= Date.now();
+    }
+    for (const { id, zettel } of slips) {
+        if (printed.includes(id)) continue;
+        if (reason && id === (t?.abc ? 'abc' : 'krieg')) zettel.untertitel = `${reason} · ${zettel.untertitel}`;
+        try {
+            await deps.printSlip(zettel);
+        } catch (e) {
+            e.printed = printed;
+            throw e;
+        }
+        printed.push(id);
+    }
+    return printed;
+}
+
+/** Bei jeder neuen Lage aufrufen (SSE-Event „lage“). */
+export async function onLage(snap) {
+    const cfg = autoPrintConfig();
+    if (!cfg.enabled || printing) return;
+    await mappeOnLage(snap);
+    // Neue Bevölkerungswarnungen (NINA) immer einzeln drucken – unabhängig von der Stufe
+    if (cfg.nina && !printing) {
+        printing = true;
+        try {
+            const ids = await printNewNina(snap);
+            if (ids.length) {
+                console.log(`[Notfall] ${ids.length} NINA-Warnung(en) gedruckt`);
+                deps?.broadcast('notfall-druck', { ok: true, reason: 'NINA-Warnung', at: Date.now() });
+            }
+        } catch (e) {
+            console.error('[Notfall] NINA-Druck fehlgeschlagen:', e.message);
+        } finally {
+            printing = false;
+        }
+    }
+}
+
+async function mappeOnLage(snap) {
+    const t = lageTrigger(snap);
+    const last = state.autoPrint || null;
+    // halb gedruckte Mappe (Drucker war aus) fertig drucken
+    const pending = last && last.pending ? last : null;
+    const d = autoPrintDecision(t, pending ? null : last);
+    if (d.rearm && !pending) {
+        delete state.autoPrint;
+        saveState();
+        console.log('[Notfall] Lage entspannt – automatischer Druck wieder scharf');
+        return;
+    }
+    if (!d.print && !pending) return;
+    if (pending && !(t && (t.level <= 2 || t.spannung))) {
+        delete state.autoPrint;
+        saveState();
+        return;
+    }
+    printing = true;
+    const reason = d.reason || pending?.reason || null;
+    try {
+        console.log(`[Notfall] Notfallmappe wird gedruckt (${reason})`);
+        await printMappe(t, { done: pending?.done || [], reason, snap });
+        state.autoPrint = { level: t.level, spannung: t.spannung, abc: t.abc, at: Date.now(), reason };
+        saveState();
+        deps?.broadcast('notfall-druck', { ok: true, reason, at: Date.now() });
+    } catch (e) {
+        console.error('[Notfall] Druck der Notfallmappe fehlgeschlagen:', e.message);
+        // beim nächsten Lage-Zyklus erneut versuchen
+        state.autoPrint = { level: t.level, spannung: t.spannung, abc: t.abc, at: Date.now(), reason, pending: true, done: e.printed || pending?.done || [], error: e.message };
+        saveState();
+        deps?.broadcast('notfall-druck', { ok: false, reason, error: e.message, at: Date.now() });
+    } finally {
+        printing = false;
+    }
+}
+
+export function autoPrintStatus() {
+    return { ...autoPrintConfig(), last: state.autoPrint || null, ninaPrinted: Object.keys(state.ninaPrinted || {}).length };
+}
+
 export function initNotfall(d) {
     deps = d;
 }

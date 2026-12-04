@@ -246,6 +246,8 @@ export interface NotfallConfig {
     contacts?: { name: string; phone: string }[];
     /** Eigene Vorratsposten, je Zeile: Gruppe | Name | Menge | Einheit */
     vorratExtra?: string;
+    /** Notfallmappe bei LAGE 2/1 oder Spannungsfall automatisch drucken (Standard: an) */
+    autoPrint?: { enabled?: boolean; vorrat?: boolean; nina?: boolean };
 }
 
 export interface FrigateConfig {

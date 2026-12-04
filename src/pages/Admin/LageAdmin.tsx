@@ -518,6 +518,26 @@ export const LageAdmin: React.FC = () => {
                         </div>
                     </div>
 
+                    <div className="space-y-2">
+                        <label className="flex items-center gap-3 text-sm">
+                            <input type="checkbox" className={checkClass} checked={notfallCfg.autoPrint?.enabled !== false}
+                                onChange={e => updateNotfall({ autoPrint: { ...notfallCfg.autoPrint, enabled: e.target.checked } })} />
+                            Notfallmappe automatisch drucken bei LAGE 2/1 oder Spannungs-/Verteidigungsfall
+                            (erneut bei Verschärfung; ist der Drucker aus, wird beim nächsten Lage-Abruf nachgedruckt)
+                        </label>
+                        <label className="flex items-center gap-3 text-sm">
+                            <input type="checkbox" className={checkClass} checked={notfallCfg.autoPrint?.vorrat !== false}
+                                onChange={e => updateNotfall({ autoPrint: { ...notfallCfg.autoPrint, vorrat: e.target.checked } })} />
+                            Fehlenden Notvorrat mitdrucken
+                        </label>
+                        <label className="flex items-center gap-3 text-sm">
+                            <input type="checkbox" className={checkClass} checked={notfallCfg.autoPrint?.nina !== false}
+                                onChange={e => updateNotfall({ autoPrint: { ...notfallCfg.autoPrint, nina: e.target.checked } })} />
+                            NINA-Bevölkerungswarnungen drucken: jede neue Warnung für die Region (ohne Wetter) und bundesweite Warnungen
+                            einzeln mit Volltext und Handlungsempfehlung, unabhängig von der Lage-Stufe; in der Notfallmappe als erster Zettel
+                        </label>
+                    </div>
+
                     <div>
                         <label className={labelClass}>Eigene Posten für den Notvorrat (je Zeile: Gruppe | Name | Menge | Einheit). Personen, Katzen und Tage stellt ihr direkt auf der Seite ein.</label>
                         <textarea className={`${inputClass} font-mono text-xs h-24`} defaultValue={notfallCfg.vorratExtra || ''}
