@@ -87,6 +87,42 @@ export async function fetchNinaNational() {
     }));
 }
 
+/** HTML aus NINA-Texten in Zeilen umwandeln. */
+export function ninaText(html) {
+    return String(html || '')
+        .replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|li|div)>/gi, '\n').replace(/<li[^>]*>/gi, '\n- ').replace(/<\/?(ul|ol)[^>]*>/gi, '\n')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+        .split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+}
+
+/** Volltext einer Warnung (CAP-JSON): Beschreibung, Handlungsempfehlung, Gebiet, Absender. */
+export function parseNinaDetail(cap) {
+    const info = (Array.isArray(cap?.info) ? cap.info.find(i => /^de/i.test(i.language || '')) || cap.info[0] : null) || {};
+    const param = (name) => (info.parameter || []).find(p => p.valueName === name)?.value || null;
+    return {
+        id: cap?.identifier || null,
+        msgType: cap?.msgType || null,
+        status: cap?.status || null,
+        sent: cap?.sent || null,
+        headline: info.headline || '',
+        event: info.event || '',
+        severity: info.severity || '',
+        urgency: info.urgency || '',
+        description: ninaText(info.description),
+        instruction: ninaText(info.instruction),
+        areas: (info.area || []).map(a => a.areaDesc).filter(Boolean),
+        sender: info.senderName || param('sender_langname') || cap?.sender || '',
+        expires: info.expires || null,
+        web: info.web || null,
+    };
+}
+
+export async function fetchNinaDetail(id) {
+    if (!/^[A-Za-z0-9._-]+$/.test(String(id || ''))) throw new Error('Ungültige Warnungs-ID');
+    return parseNinaDetail(await getJson(`https://warnung.bund.de/api31/warnings/${id}.json`));
+}
+
 // ---------------------------------------------------------------------------
 // BfS – Ortsdosisleistung (ODL)
 // ---------------------------------------------------------------------------

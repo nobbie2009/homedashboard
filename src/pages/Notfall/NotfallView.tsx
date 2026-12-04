@@ -95,7 +95,7 @@ const ShelterCard: React.FC<{ s: Shelter }> = ({ s }) => (
  * dazu Unterkünfte und Notrufnummern. Abhaken wird auf allen Geräten geteilt.
  */
 export const NotfallView: React.FC = () => {
-    const { data, error, toggle, reset, print } = useNotfall();
+    const { data, error, toggle, reset, print, printMappe, autoPrint } = useNotfall();
     const { snapshot: lage } = useLage();
     const { config } = useConfig();
     const [params, setParams] = useSearchParams();
@@ -143,12 +143,38 @@ export const NotfallView: React.FC = () => {
                     <div className="hud-title">Notfall-Checklisten · Familienplan</div>
                     <div className="text-[11px] text-cyan-200/60">Eigene Hilfe zum Abarbeiten – maßgeblich sind Sirenen, NINA, Radio und die Anweisungen der Behörden.</div>
                 </div>
+                {printerOn && (
+                    <button className="ml-auto hud-btn px-3 py-2 text-xs flex items-center gap-1.5" title="Alle Checklisten, Unterkünfte, Notruf und fehlenden Vorrat drucken"
+                        onClick={async () => {
+                            if (!window.confirm('Komplette Notfallmappe drucken (alle Listen, Unterkünfte, Notruf, fehlender Vorrat)?')) return;
+                            setMsg({ text: 'Notfallmappe wird gedruckt …' });
+                            try {
+                                const r = await printMappe();
+                                setMsg({ text: `Notfallmappe gedruckt (${r.printed.length} Zettel)` });
+                            } catch (e) { setMsg({ text: (e as Error).message, error: true }); }
+                        }}>
+                        <Printer className="w-4 h-4" />Notfallmappe drucken
+                    </button>
+                )}
                 {lage?.level && (
-                    <div className="ml-auto text-xs px-3 py-1.5 rounded border" style={{ borderColor: lage.level <= 2 ? '#ef4444' : '#22d3ee55', color: lage.level <= 2 ? '#fca5a5' : '#a5f3fc' }}>
+                    <div className={clsx('text-xs px-3 py-1.5 rounded border', !printerOn && 'ml-auto')} style={{ borderColor: lage.level <= 2 ? '#ef4444' : '#22d3ee55', color: lage.level <= 2 ? '#fca5a5' : '#a5f3fc' }}>
                         LAGE {lage.level} · {lage.label}
                     </div>
                 )}
             </header>
+
+            {printerOn && autoPrint && (
+                <div className={clsx('text-[11px] px-1', autoPrint.last?.pending ? 'text-amber-300' : 'text-cyan-200/60')}>
+                    {!autoPrint.enabled
+                        ? 'Automatischer Druck der Notfallmappe ist aus (Admin → Lage-Index → Notfall-Checklisten).'
+                        : autoPrint.last?.pending
+                            ? `⚠ Notfallmappe konnte nicht vollständig gedruckt werden (${autoPrint.last.error}) – wird beim nächsten Lage-Abruf erneut versucht.`
+                            : autoPrint.last
+                                ? `🖨 Notfallmappe automatisch gedruckt: ${time(autoPrint.last.at)} (${autoPrint.last.reason})`
+                                : 'Bei LAGE 2/1 oder Spannungs-/Verteidigungsfall wird die Notfallmappe automatisch gedruckt.'}
+                    {autoPrint.enabled && autoPrint.nina && ' · Neue NINA-Warnungen werden sofort gedruckt.'}
+                </div>
+            )}
 
             {recommended && (
                 <button onClick={() => setTab(recommended)}

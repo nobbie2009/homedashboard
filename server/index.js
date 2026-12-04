@@ -28,6 +28,7 @@ import * as guardian from './guardian.js';
 import * as cameraBoard from './cameras.js';
 import * as frigate from './frigate.js';
 import * as notfall from './notfall.js';
+import { fetchNinaDetail as ninaDetailFetch } from './lageSources.js';
 import * as vorrat from './vorrat.js';
 import { Readable } from 'stream';
 
@@ -2525,6 +2526,22 @@ app.post('/api/notfall/print', async (req, res) => {
     }
 });
 
+// Komplette Notfallmappe drucken (alle Listen, Unterkünfte, Notruf, fehlender Vorrat)
+app.post('/api/notfall/print-mappe', async (req, res) => {
+    try {
+        const snap = lage.getSnapshot();
+        const printed = await notfall.printMappe(notfall.lageTrigger(snap), { snap });
+        res.json({ success: true, printed });
+    } catch (e) {
+        if (e instanceof printer.PrinterError) return sendPrinterError(res, e);
+        res.status(e.status || 500).json({ error: e.message });
+    }
+});
+
+app.get('/api/notfall/autoprint', (req, res) => {
+    res.json(notfall.autoPrintStatus());
+});
+
 // --- NOTVORRAT ---
 const SHOPPING_TODO_DEFAULT = 'todo.josi_und_norbert';
 
@@ -2877,7 +2894,13 @@ app.listen(PORT, '0.0.0.0', () => { // Bind to 0.0.0.0 for external access
     // LAGE-Index: Quellen zeitgesteuert abrufen
     lage.initLageService({
         getConfig: () => appConfig,
-        broadcast: broadcastEvent,
+        broadcast: (name, data) => {
+            broadcastEvent(name, data);
+            // Notfallmappe drucken, solange noch Strom da ist
+            if (name === 'lage' && appConfig.printer?.enabled !== false) {
+                notfall.onLage(data).catch(e => console.error('[Notfall] Autodruck:', e.message));
+            }
+        },
         push,
         isAllowed: (id) => security.isAllowed(id),
         geocode: geocodePlace,
@@ -2887,7 +2910,13 @@ app.listen(PORT, '0.0.0.0', () => { // Bind to 0.0.0.0 for external access
         broadcast: broadcastEvent,
     });
     frigate.initFrigate({ getConfig: () => appConfig });
-    notfall.initNotfall({ getConfig: () => appConfig, broadcast: broadcastEvent });
+    notfall.initNotfall({
+        getConfig: () => appConfig,
+        broadcast: broadcastEvent,
+        printSlip: (zettel) => printer.printSlip(appConfig, zettel),
+        vorratSlip: () => vorrat.slip({ onlyMissing: true }),
+        fetchNinaDetail: (id) => ninaDetailFetch(id),
+    });
     vorrat.initVorrat({ getConfig: () => appConfig, broadcast: broadcastEvent });
     cameraBoard.initCameraBoard({
         getConfig: () => appConfig,
