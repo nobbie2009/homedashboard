@@ -19,6 +19,7 @@ import {
     FlightsView,
     CamerasView,
     LageBoardView,
+    NotfallView,
     PwaApp
 } from './pages';
 
@@ -65,6 +66,7 @@ function App() {
                                     <Route path="flights" element={<FlightsView />} />
                                     <Route path="cameras" element={<CamerasView />} />
                                     <Route path="lage" element={<LageBoardView />} />
+                                    <Route path="notfall" element={<NotfallView />} />
                                     <Route path="admin" element={<AdminSettings />} />
                                     <Route path="*" element={<Navigate to="/" replace />} />
                                 </Route>

@@ -86,6 +86,12 @@ Eigener, **inoffizieller** Indikator für die Gefahr von außen (LAGE 5 normal �
 
 ---
 
+### Notfall-Checklisten (ABC / Kriegsfall / Ausweichen)
+
+Seite `/notfall` (Button „Checklisten“ im Lage-Board, im LAGE-Alarm „Notfall-Checkliste öffnen“): Schnell-Checklisten für **ABC-Lage**, **Spannungs-/Verteidigungsfall** und **Haus verlassen**, auf den Haushalt zugeschnitten (Kinder, Katzen, Keller, Pool als Brauchwasser, DRK-Einsatz). Abhaken wird auf allen Geräten live synchronisiert (mit Gerät und Uhrzeit), Listen lassen sich ganz oder nur mit offenen Punkten auf dem Küchendrucker ausdrucken. Der Reiter **Unterkünfte & Notruf** zeigt Ausweichquartiere (mit Telefon und Route) sowie Notrufnummern und Sirenensignale. Bei passender Lage (Strahlung/ABC bzw. Stufe ≤ 2) wird die richtige Liste vorgeschlagen.
+
+Texte, Unterkünfte und Kontakte werden unter **Admin → Lage-Index → Notfall-Checklisten** gepflegt (Format: `## Abschnitt`, `- Punkt | Hinweis`). Die Inhalte orientieren sich an BBK/BfS-Empfehlungen; Anweisungen der Behörden gehen immer vor.
+
 ## 🔔 API & Webhooks
 
 Das Dashboard bietet Schnittstellen für die Integration in Smart Home Systeme (z.B. Home Assistant).
