@@ -188,6 +188,44 @@ export function analyseAircraft(ac, cfg = {}) {
     };
 }
 
+/**
+ * Militärflugzeuge in der Luft über Europa für die Karte, je mit Kategorie:
+ * doomsday, vip (Flugbereitschaft), airlift (A400M/C-130J), watched
+ * (AWACS/Tanker/Aufklärer) oder other.
+ */
+export function classifyAircraft(ac, cfg = {}) {
+    const c = { ...DEFAULT_AIR, ...cfg, bbox: { ...DEFAULT_AIR.bbox, ...(cfg.bbox || {}) } };
+    const out = [];
+    for (const a of Array.isArray(ac) ? ac : []) {
+        if (typeof a.lat !== 'number' || typeof a.lon !== 'number' || a.alt_baro === 'ground') continue;
+        if (a.lat < c.bbox.minLat || a.lat > c.bbox.maxLat || a.lon < c.bbox.minLon || a.lon > c.bbox.maxLon) continue;
+        const cs = trimCs(a.flight);
+        const reg = String(a.r || '');
+        let cat = 'other';
+        if (c.doomsdayTypes.includes(a.t)) cat = 'doomsday';
+        else if (c.airliftRegPrefixes.some(p => reg.startsWith(p))) cat = 'airlift';
+        else if (c.vipCallsignPrefixes.some(p => cs.toUpperCase().startsWith(p) && /\d/.test(cs.slice(p.length)))
+            || c.vipRegPrefixes.some(p => reg.startsWith(p))) cat = 'vip';
+        else if (c.watchTypes.includes(a.t)) cat = 'watched';
+        out.push({
+            hex: a.hex || null,
+            cs: cs || null,
+            reg: reg || null,
+            type: a.t || null,
+            desc: a.desc || null,
+            lat: Math.round(a.lat * 1000) / 1000,
+            lon: Math.round(a.lon * 1000) / 1000,
+            alt: typeof a.alt_baro === 'number' ? a.alt_baro : null,
+            gs: typeof a.gs === 'number' ? Math.round(a.gs) : null,
+            track: typeof a.track === 'number' ? Math.round(a.track) : null,
+            squawk: a.squawk || null,
+            emergency: ['7500', '7600', '7700'].includes(String(a.squawk || '')),
+            cat,
+        });
+    }
+    return out;
+}
+
 // ---------------------------------------------------------------------------
 // Tagesschau
 // ---------------------------------------------------------------------------

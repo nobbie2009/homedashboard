@@ -25,6 +25,8 @@ import { getFlights, geocode as geocodePlace, availableSources as flightSources 
 import * as printer from './printer.js';
 import * as lage from './lageService.js';
 import * as guardian from './guardian.js';
+import * as cameraBoard from './cameras.js';
+import { Readable } from 'stream';
 
 const app = express();
 app.use(cors());
@@ -2318,6 +2320,15 @@ app.get('/api/lage', (req, res) => {
     res.json(lage.getSnapshot());
 });
 
+// Lage-Board: Karten (Strahlung, Militärflugzeuge) und Eilmeldungen
+app.get('/api/lage/board', async (req, res) => {
+    try {
+        res.json(await lage.getBoardData());
+    } catch (e) {
+        res.status(502).json({ error: e.message });
+    }
+});
+
 app.post('/api/lage/refresh', async (req, res) => {
     res.json(await lage.runCycle(true));
 });
@@ -2397,6 +2408,68 @@ app.post('/api/guardian/discover', async (req, res) => {
         res.json({ success: true, ...(await guardian.discover()) });
     } catch (e) {
         res.status(502).json({ success: false, error: e.message });
+    }
+});
+
+// --- KAMERA-BOARD ---
+// Kameras, Sirenen, Flutlichter, PTZ und Guardian-Steuerung aus Home Assistant.
+app.get('/api/cameras', async (req, res) => {
+    try {
+        res.json(await cameraBoard.getBoard(req.query.force === '1'));
+    } catch (e) {
+        res.status(502).json({ error: e.message });
+    }
+});
+
+app.get('/api/cameras/discover', async (req, res) => {
+    try {
+        res.json({ success: true, cameras: await cameraBoard.discoverAll() });
+    } catch (e) {
+        res.status(502).json({ success: false, error: e.message });
+    }
+});
+
+// Einzelbild über den HA-Kamera-Proxy (für die Kacheln)
+app.get('/api/cameras/snapshot/:entityId', async (req, res) => {
+    const id = req.params.entityId;
+    if (!cameraBoard.CAMERA_ID.test(id)) return res.status(400).send('Ungültige Kamera');
+    try {
+        const { res: up, clearTimer } = await lage.ha.fetchRaw(`/api/camera_proxy/${id}`, { timeout: 15000 });
+        const buf = Buffer.from(await up.arrayBuffer());
+        clearTimer();
+        res.set('Content-Type', up.headers.get('content-type') || 'image/jpeg');
+        res.set('Cache-Control', 'no-store');
+        res.send(buf);
+    } catch (e) {
+        res.status(502).send(e.message);
+    }
+});
+
+// Live-MJPEG über den HA-Kamera-Proxy (Vollbild)
+app.get('/api/cameras/stream/:entityId', async (req, res) => {
+    const id = req.params.entityId;
+    if (!cameraBoard.CAMERA_ID.test(id)) return res.status(400).send('Ungültige Kamera');
+    const abort = new AbortController();
+    req.on('close', () => abort.abort());
+    try {
+        const { res: up, clearTimer } = await lage.ha.fetchRaw(`/api/camera_proxy_stream/${id}`, { timeout: 15000, signal: abort.signal });
+        clearTimer();
+        res.set('Content-Type', up.headers.get('content-type') || 'multipart/x-mixed-replace');
+        res.set('Cache-Control', 'no-store');
+        const body = Readable.fromWeb(up.body);
+        body.on('error', () => res.end());
+        body.pipe(res);
+        res.on('close', () => { abort.abort(); body.destroy(); });
+    } catch (e) {
+        if (!res.headersSent) res.status(502).send(e.message);
+    }
+});
+
+app.post('/api/cameras/action', async (req, res) => {
+    try {
+        res.json(await cameraBoard.runAction(req.body || {}, appConfig.adminPin || '1234'));
+    } catch (e) {
+        res.status(e.status || 500).json({ error: e.message });
     }
 });
 
@@ -2673,6 +2746,11 @@ app.listen(PORT, '0.0.0.0', () => { // Bind to 0.0.0.0 for external access
     guardian.initGuardianService({
         getConfig: () => appConfig,
         broadcast: broadcastEvent,
+    });
+    cameraBoard.initCameraBoard({
+        getConfig: () => appConfig,
+        getGuardian: () => guardian.getSnapshot(),
+        refreshGuardian: () => setTimeout(() => guardian.poll(), 1500),
     });
 
     // Run Sonos discovery at boot (non-blocking)

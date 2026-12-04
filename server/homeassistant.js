@@ -81,6 +81,27 @@ export async function getStates() {
     return haFetch('GET', '/api/states', undefined, 20000);
 }
 
+/**
+ * Rohe Antwort (Bild/MJPEG) holen, z. B. /api/camera_proxy/camera.x.
+ * timeout = 0 → kein Zeitlimit (Live-Stream); der Aufrufer bricht per signal ab.
+ */
+export async function fetchRaw(apiPath, { timeout = 15000, signal } = {}) {
+    const { url, token } = getCredentials();
+    if (!url || !token) throw new Error('Home Assistant ist nicht eingerichtet (URL/Token fehlen)');
+    const controller = new AbortController();
+    const t = timeout ? setTimeout(() => controller.abort(), timeout) : null;
+    signal?.addEventListener('abort', () => controller.abort());
+    try {
+        const res = await fetch(`${url}${apiPath}`, { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal });
+        if (!res.ok) throw new Error(`HA ${res.status}`);
+        return { res, cancel: () => controller.abort(), clearTimer: () => t && clearTimeout(t) };
+    } catch (e) {
+        if (t) clearTimeout(t);
+        if (e.name === 'AbortError') throw new Error('Home Assistant antwortet nicht');
+        throw e;
+    }
+}
+
 /** Dienst aufrufen, z. B. "script.fritzfonturklingwlruf" oder "notify.mobile_app_x". */
 export async function callService(service, data = {}) {
     const [domain, name] = String(service || '').split('.');

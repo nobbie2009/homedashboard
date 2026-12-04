@@ -202,6 +202,7 @@ export interface AppConfig {
     lage?: LageConfig;
     /** Jarvis-Guardian aus Home Assistant (Eskalationsstufe 0–5) */
     guardian?: GuardianConfig;
+    cameraBoard?: CameraBoardConfig;
     printer?: {
         /** Basis-URL der Pi-API; leer = http://192.168.178.178:8765 */
         url?: string;
@@ -227,6 +228,21 @@ export interface LageHaAction {
     /** nur bei type 'blink' */
     entity?: string;
     seconds?: number;
+}
+
+export interface CameraBoardConfig {
+    /** Kamera-Board (Standard: an) */
+    enabled?: boolean;
+    /** Feste Auswahl/Reihenfolge von camera.*-Entities; leer = automatisch */
+    cameras?: string[];
+    /** Entities, die nie angezeigt werden (Kameras und Bedienelemente) */
+    hidden?: string[];
+    /** Eigene Anzeigenamen */
+    names?: Record<string, string>;
+    /** Weitere Entities als Bedienelement (light/switch/script/button …) */
+    extraControls?: string[];
+    /** Kachel-Aktualisierung in Sekunden (Standard 2) */
+    snapshotSec?: number;
 }
 
 export interface GuardianConfig {

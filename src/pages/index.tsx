@@ -12,3 +12,5 @@ export { default as BathroomView } from './Bathroom/BathroomView';
 export { default as HouseholdView } from './Household/HouseholdView';
 export { default as FlightsView } from './Flights/FlightsView';
 export { default as PwaApp } from './Pwa/PwaApp';
+export { default as CamerasView } from './Cameras/CamerasView';
+export { default as LageBoardView } from './LageBoard/LageBoardView';

@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { Shield, X, RefreshCw } from 'lucide-react';
+import { Shield, X, RefreshCw, Video } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import { useGuardian, GUARDIAN_STYLES } from '../hooks/useGuardian';
 
@@ -18,6 +19,7 @@ export const GuardianHeaderButton: React.FC = () => {
     const { snapshot, refresh } = useGuardian();
     const [open, setOpen] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
+    const navigate = useNavigate();
 
     React.useEffect(() => {
         if (!open) return;
@@ -76,6 +78,13 @@ export const GuardianHeaderButton: React.FC = () => {
                                 </div>
                             </div>
                             <div className="flex items-center gap-1">
+                                <button
+                                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/20"
+                                    title="Alle Kameras mit Flutlicht, Sirene und Modus"
+                                    onClick={() => { setOpen(false); navigate('/cameras'); }}
+                                >
+                                    <Video className="w-5 h-5" /> Kameras
+                                </button>
                                 <button
                                     className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
                                     title="Neu laden"
