@@ -38,7 +38,16 @@ const num = (v) => {
 // Netzfrequenz
 // ---------------------------------------------------------------------------
 
-export const DEFAULT_GRID_URL = 'https://www.netzfrequenzmessung.de:9081/frequenz02.xml';
+/**
+ * Quellen in Reihenfolge; die erste mit gültigem Wert zählt. {start}/{end}
+ * werden durch ISO-Zeitpunkte der letzten Minuten ersetzt.
+ */
+export const GRID_SOURCES = [
+    { label: 'Energy-Charts (Fraunhofer ISE)', url: 'https://api.energy-charts.info/frequency?region=DE&start={start}&end={end}' },
+    { label: 'netzfrequenz.info', url: 'https://www.netzfrequenz.info/json/act.json' },
+    { label: 'netzfrequenzmessung.de', url: 'https://www.netzfrequenzmessung.de:9081/frequenz02.xml' },
+];
+export const DEFAULT_GRID_URL = GRID_SOURCES[0].url;
 
 /**
  * Frequenz aus beliebiger Antwort lesen: Zahl, JSON ({ frequency | f | value … })
@@ -47,6 +56,21 @@ export const DEFAULT_GRID_URL = 'https://www.netzfrequenzmessung.de:9081/frequen
 export function parseFrequency(body) {
     const ok = (n) => (n !== null && n >= 45 && n <= 55 ? Math.round(n * 1000) / 1000 : null);
     if (typeof body === 'number') return ok(body);
+    // Zeitreihe (Energy-Charts: { unix_seconds: [...], data: [...] }) → jüngster gültiger Wert
+    if (body && typeof body === 'object' && Array.isArray(body.data)) {
+        for (let i = body.data.length - 1; i >= 0; i--) {
+            const v = ok(num(body.data[i]));
+            if (v !== null) return v;
+        }
+        return null;
+    }
+    if (Array.isArray(body)) {
+        for (let i = body.length - 1; i >= 0; i--) {
+            const v = parseFrequency(body[i]);
+            if (v !== null) return v;
+        }
+        return null;
+    }
     if (body && typeof body === 'object') {
         for (const k of ['frequency', 'frequenz', 'freq', 'f', 'value', 'hz', 'Hz']) {
             const v = ok(num(body[k]));
@@ -71,13 +95,38 @@ export function frequencyState(hz) {
     return 'normal';
 }
 
-export async function fetchFrequency(url = DEFAULT_GRID_URL) {
-    const text = await get(url, { json: false, timeout: 10000 });
+export function fillGridUrl(url, now = Date.now()) {
+    const iso = (t) => new Date(t).toISOString().slice(0, 16) + 'Z';
+    return url.replace('{start}', encodeURIComponent(iso(now - 15 * 60000))).replace('{end}', encodeURIComponent(iso(now + 60000)));
+}
+
+async function fetchOne(url) {
+    const text = await get(fillGridUrl(url), { json: false, timeout: 8000 });
     let body = text;
     try { body = JSON.parse(text); } catch { /* Text/XML */ }
     const hz = parseFrequency(body);
-    if (hz === null) throw new Error('Keine Frequenz in der Antwort');
+    if (hz === null) throw new Error('keine Frequenz in der Antwort');
     return hz;
+}
+
+/**
+ * Netzfrequenz holen: eigene URL (falls eingetragen) zuerst, dann die
+ * eingebauten Quellen. Liefert { hz, source }; Fehler nennt alle Versuche.
+ */
+export async function fetchFrequency(customUrl) {
+    const list = [
+        ...(customUrl && !GRID_SOURCES.some(s => s.url === customUrl) ? [{ label: 'eigene Quelle', url: customUrl }] : []),
+        ...GRID_SOURCES,
+    ];
+    const errors = [];
+    for (const src of list) {
+        try {
+            return { hz: await fetchOne(src.url), source: src.label };
+        } catch (e) {
+            errors.push(`${src.label}: ${e.message}`);
+        }
+    }
+    throw new Error(errors.join(' · '));
 }
 
 // ---------------------------------------------------------------------------

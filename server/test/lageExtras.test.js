@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { parseFrequency, frequencyState, parsePegel, parseQuakes, parseGdacs, parseCyber, cyberSummary } from '../lageExtras.js';
+import { parseFrequency, frequencyState, fillGridUrl, parsePegel, parseQuakes, parseGdacs, parseCyber, cyberSummary } from '../lageExtras.js';
 
 // Netzfrequenz
 assert.equal(parseFrequency(49.987), 49.987);
@@ -7,6 +7,12 @@ assert.equal(parseFrequency({ frequency: '50,012' }), 50.012);
 assert.equal(parseFrequency('<r><z>12:00:01</z><f>49.9912</f></r>'), 49.991);
 assert.equal(parseFrequency('time 2026 12 04 value 50.03 Hz'), 50.03);
 assert.equal(parseFrequency('nichts'), null);
+// Energy-Charts-Zeitreihe: jüngster gültiger Wert, Zeitstempel ignorieren
+assert.equal(parseFrequency({ unix_seconds: [1796000000, 1796000001, 1796000002], data: [49.97, 50.012, null] }), 50.012);
+assert.equal(parseFrequency({ unix_seconds: [1], data: [null] }), null);
+assert.equal(parseFrequency([{ f: 49.99 }, { f: 50.01 }]), 50.01);
+const filled = fillGridUrl('https://x/frequency?start={start}&end={end}', Date.UTC(2026, 11, 4, 10, 0));
+assert.equal(filled, 'https://x/frequency?start=2026-12-04T09%3A45Z&end=2026-12-04T10%3A01Z');
 assert.equal(frequencyState(50.02), 'normal');
 assert.equal(frequencyState(49.88), 'warn');
 assert.equal(frequencyState(50.25), 'critical');
@@ -68,3 +74,29 @@ assert.equal(sum.hoch, 1);
 assert.equal(sum.top[0].severity, 'kritisch');
 
 console.log('lageExtras.test.js: alle Tests bestanden');
+
+// Ausweichen auf die nächste Quelle, wenn eine hängt oder Unsinn liefert
+{
+    const { fetchFrequency } = await import('../lageExtras.js');
+    const realFetch = globalThis.fetch;
+    const calls = [];
+    globalThis.fetch = async (url) => {
+        calls.push(String(url));
+        if (String(url).includes('energy-charts')) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+        if (String(url).includes('netzfrequenz.info')) return new Response('<html>Wartung</html>', { status: 200 });
+        return new Response('<r><f>49.981</f></r>', { status: 200 });
+    };
+    try {
+        const r = await fetchFrequency(null);
+        assert.equal(r.hz, 49.981);
+        assert.equal(r.source, 'netzfrequenzmessung.de');
+        assert.equal(calls.length, 3);
+        assert.ok(!calls[0].includes('{start}'), 'Platzhalter ersetzt');
+
+        globalThis.fetch = async () => { throw new Error('ENOTFOUND'); };
+        await assert.rejects(fetchFrequency('https://eigene/hz'), /eigene Quelle: ENOTFOUND .*Energy-Charts.*Zeitüberschreitung|eigene Quelle: ENOTFOUND/);
+    } finally {
+        globalThis.fetch = realFetch;
+    }
+}
+console.log('lageExtras.test.js: Ausweichlogik ok');
