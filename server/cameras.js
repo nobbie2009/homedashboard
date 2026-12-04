@@ -10,6 +10,10 @@
  *   names         – eigene Anzeigenamen { "camera.x": "Einfahrt" }
  *   extraControls – weitere Entities als Bedienelement (light/switch/siren/script/button …)
  *   snapshotSec   – Aktualisierung der Kacheln in Sekunden (Standard 2)
+ *   hiddenNames   – Kameras nach Namen ausblenden, samt Sirene/Licht/PTZ
+ *                   (Standard: ["Aussen"] – Kamera in einer anderen Straße)
+ *   merge         – doppelte Kameras zusammenlegen { "Generic_ONVIF-001": "Front Door" }
+ *                   (Entity-ID oder Name → Name/Entity der Zielkamera)
  *
  * Geschaltet werden ausschließlich Entities, die hier als Bedienelement erkannt
  * wurden. Sirenen und ALARMFALL brauchen die Admin-PIN.
@@ -24,6 +28,10 @@ const HD_VARIANT = /(hochauflösung|hochaufloesung|clear|main|hd)$/i;
 const FLOOD = /flutlicht|floodlight|spotlight|scheinwerfer|strahler|flood/i;
 const GUARDIAN_ACTION = /alarmfall|guardian/i;
 const PTZ = /ptz|startposition/i;
+
+export const DEFAULT_HIDDEN_NAMES = ['Aussen'];
+// Frigate-Kamera der Klingel heißt in HA „Generic_ONVIF-001“
+export const DEFAULT_MERGE = { 'Generic_ONVIF-001': 'Front Door' };
 
 const nameOf = (s) => String(s?.attributes?.friendly_name || s?.entity_id || '').trim();
 
@@ -40,10 +48,19 @@ const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9äöüß]+/g,
  */
 export function buildCameras(states, cfg = {}) {
     const hidden = new Set(cfg.hidden || []);
+    const hiddenNames = new Set((cfg.hiddenNames ?? DEFAULT_HIDDEN_NAMES).map(norm));
     const names = cfg.names || {};
+    const merge = new Map(Object.entries(cfg.merge ?? DEFAULT_MERGE).map(([k, v]) => [norm(k), v]));
     const cams = (Array.isArray(states) ? states : [])
         .filter(s => s?.entity_id?.startsWith('camera.'))
-        .filter(s => !hidden.has(s.entity_id));
+        .filter(s => !hidden.has(s.entity_id) && !hiddenNames.has(norm(baseName(nameOf(s)))));
+    const byEntity = new Map(cams.map(s => [s.entity_id, s]));
+    // Gruppenschlüssel: zusammengelegte Kameras landen bei ihrer Zielkamera
+    const keyOf = (s) => {
+        const target = merge.get(norm(s.entity_id)) ?? merge.get(norm(nameOf(s))) ?? merge.get(norm(baseName(nameOf(s))));
+        if (target) return norm(baseName(byEntity.has(target) ? nameOf(byEntity.get(target)) : target));
+        return norm(baseName(nameOf(s)));
+    };
 
     const explicit = Array.isArray(cfg.cameras) && cfg.cameras.length ? cfg.cameras : null;
 
@@ -51,22 +68,30 @@ export function buildCameras(states, cfg = {}) {
     for (const s of cams) {
         if (!explicit && EXCLUDE_CAMERA.test(`${s.entity_id} ${nameOf(s)}`)) continue;
         if (explicit && !explicit.includes(s.entity_id)) continue;
-        const key = explicit ? s.entity_id : norm(baseName(nameOf(s)));
+        const key = explicit ? s.entity_id : keyOf(s);
         const g = groups.get(key) || { variants: [] };
         g.variants.push(s);
         groups.set(key, g);
     }
 
     const list = [];
-    for (const g of groups.values()) {
+    for (const [key, g] of groups) {
         const hd = g.variants.find(v => HD_VARIANT.test(nameOf(v)));
-        // Kachel: bevorzugt die Kamera ohne Zusatz (z. B. Frigate-Kamera mit KI-Erkennung), dann „Standard“
+        const isMerged = (v) => keyOf(v) !== norm(baseName(nameOf(v)));
+        // Kachel: bevorzugt die Kamera ohne Zusatz (z. B. Frigate-Kamera mit KI-Erkennung), dann „Standard“;
+        // nicht erreichbare Varianten und zusammengelegte Fremdnamen nur, wenn nichts anderes da ist
         const rest = g.variants.filter(v => v !== hd);
-        const main = rest.find(v => baseName(nameOf(v)) === nameOf(v)) || rest[0] || g.variants[0];
+        const rank = (v) => (v.state === 'unavailable' ? 4 : 0) + (isMerged(v) ? 2 : 0) + (baseName(nameOf(v)) === nameOf(v) ? 0 : 1);
+        const main = [...rest].sort((a, b) => rank(a) - rank(b))[0] || g.variants[0];
+        // Ersatzquellen, falls das Bild der Hauptquelle nicht kommt (z. B. Frigate hängt)
+        const fallbacks = g.variants.filter(v => v !== main && v.state !== 'unavailable')
+            .sort((a, b) => (a === hd) - (b === hd) || rank(a) - rank(b)).map(v => v.entity_id);
+        const named = g.variants.find(v => !isMerged(v)) || main;
         list.push({
             entityId: main.entity_id,
             hdEntityId: hd && hd !== main ? hd.entity_id : null,
-            name: names[main.entity_id] || baseName(nameOf(main)),
+            fallbacks,
+            name: names[main.entity_id] || (explicit ? baseName(nameOf(main)) : baseName(nameOf(named))) || key,
             state: main.state,
             available: main.state !== 'unavailable',
             recording: main.state === 'recording',
@@ -107,7 +132,9 @@ export function buildControls(states, cameras, cfg = {}, guardianModeEntityId = 
     const hidden = new Set(cfg.hidden || []);
     const names = cfg.names || {};
     const extra = new Set(cfg.extraControls || []);
-    const all = (Array.isArray(states) ? states : []).filter(s => s?.entity_id && !hidden.has(s.entity_id));
+    const hiddenNames = (cfg.hiddenNames ?? DEFAULT_HIDDEN_NAMES).map(norm).filter(Boolean);
+    const ofHiddenCam = (s) => { const n = norm(nameOf(s)); return hiddenNames.some(h => n === h || n.startsWith(`${h} `)); };
+    const all = (Array.isArray(states) ? states : []).filter(s => s?.entity_id && !hidden.has(s.entity_id) && !ofHiddenCam(s));
     const label = (s) => names[s.entity_id] || nameOf(s);
     const domainOf = (s) => s.entity_id.split('.')[0];
 
@@ -187,6 +214,8 @@ export function boardConfig() {
         names: c.names && typeof c.names === 'object' ? c.names : {},
         extraControls: Array.isArray(c.extraControls) ? c.extraControls : [],
         snapshotSec: Math.min(30, Math.max(1, Number(c.snapshotSec) || 2)),
+        hiddenNames: Array.isArray(c.hiddenNames) ? c.hiddenNames.filter(x => typeof x === 'string') : undefined,
+        merge: c.merge && typeof c.merge === 'object' ? c.merge : undefined,
     };
 }
 
@@ -257,6 +286,43 @@ export async function runAction({ entityId, op, option, pin }, adminPin) {
 
 export function initCameraBoard(d) {
     deps = d;
+}
+
+/**
+ * Quellen für ein Bild in Reihenfolge: zuletzt funktionierende zuerst, dann
+ * die angefragte Kamera und ihre Ersatzquellen aus dem Board.
+ */
+const lastGood = new Map(); // entityId → { src, at }
+const GOOD_MS = 5 * 60 * 1000;
+
+export function sourcesFor(entityId, cameras = cache?.data?.cameras || [], { hd = false } = {}) {
+    const cam = cameras.find(c => c.entityId === entityId || c.hdEntityId === entityId);
+    let list = [entityId];
+    if (cam) {
+        const first = hd && cam.hdEntityId ? cam.hdEntityId : entityId;
+        list = [first, cam.entityId, ...(cam.fallbacks || [])];
+    }
+    const good = lastGood.get(`${entityId}|${hd}`);
+    if (good && Date.now() - good.at < GOOD_MS) list.unshift(good.src);
+    return [...new Set(list)];
+}
+
+/** Erste Quelle, die liefert. `open(src)` wirft bei Fehler. */
+export async function withFallback(entityId, open, { hd = false } = {}) {
+    if (!cache) { try { await getBoard(false); } catch { /* ohne Board nur die Kamera selbst */ } }
+    const errors = [];
+    for (const src of sourcesFor(entityId, undefined, { hd })) {
+        try {
+            const out = await open(src);
+            lastGood.set(`${entityId}|${hd}`, { src, at: Date.now() });
+            return out;
+        } catch (e) {
+            if (e.name === 'AbortError' && e.clientGone) throw e;
+            errors.push(`${src}: ${e.message}`);
+        }
+    }
+    lastGood.delete(`${entityId}|${hd}`);
+    throw new Error(errors.join(' · '));
 }
 
 export const CAMERA_ID = /^camera\.[a-z0-9_]+$/;

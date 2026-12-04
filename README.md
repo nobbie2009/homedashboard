@@ -86,9 +86,15 @@ Eigener, **inoffizieller** Indikator für die Gefahr von außen (LAGE 5 normal �
 
 ---
 
+### Kamera-Board: ausblenden und zusammenlegen
+
+Unter Admin → Lage-Index → Kamera-Board lassen sich Kameras **nach Namen ausblenden**, samt Sirene, Licht und PTZ (Voreinstellung: „Aussen“). Außerdem lassen sich **doppelte Kameras zusammenlegen** (Voreinstellung: die Frigate-Klingel „Generic_ONVIF-001“ gehört zu „Front Door“). Liefert eine Kamera kein Bild, etwa weil Frigate hängt, nimmt die Kachel automatisch eine andere Quelle derselben Kamera, zum Beispiel den Reolink-Standardstream.
+
 ### Notfall-Checklisten (ABC / Kriegsfall / Ausweichen)
 
 Seite `/notfall` (Button „Checklisten“ im Lage-Board, im LAGE-Alarm „Notfall-Checkliste öffnen“): Schnell-Checklisten für **ABC-Lage**, **Spannungs-/Verteidigungsfall** und **Haus verlassen**, auf den Haushalt zugeschnitten (Kinder, Katzen, Keller, Pool als Brauchwasser, DRK-Einsatz). Abhaken wird auf allen Geräten live synchronisiert (mit Gerät und Uhrzeit), Listen lassen sich ganz oder nur mit offenen Punkten auf dem Küchendrucker ausdrucken. Der Reiter **Unterkünfte & Notruf** zeigt Ausweichquartiere (mit Telefon und Route) sowie Notrufnummern und Sirenensignale. Bei passender Lage (Strahlung/ABC bzw. Stufe ≤ 2) wird die richtige Liste vorgeschlagen.
+
+Reiter **Notvorrat**: Soll-Mengen nach der BBK-Checkliste (2 l Wasser und ca. 2 200 kcal je Person und Tag), hochgerechnet auf Erwachsene, Kinder, Katzen und Tage (direkt auf der Seite einstellbar, Kinder standardmäßig aus der Aufgaben-Konfiguration). Je Posten Bestand und Mindesthaltbarkeit (Monat) erfassen; Anzeige, für wie viele Tage Wasser, Essen und Katzenfutter reichen, Warnung bei ablaufendem MHD. Fehlendes lässt sich drucken oder per Knopf auf die Einkaufsliste (HA-Todo aus den Drucker-Einstellungen) setzen. Eigene Posten unter Admin → Lage-Index → Notfall-Checklisten.
 
 Texte, Unterkünfte und Kontakte werden unter **Admin → Lage-Index → Notfall-Checklisten** gepflegt (Format: `## Abschnitt`, `- Punkt | Hinweis`). Die Inhalte orientieren sich an BBK/BfS-Empfehlungen; Anweisungen der Behörden gehen immer vor.
 

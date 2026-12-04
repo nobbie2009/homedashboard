@@ -6,6 +6,7 @@ export interface BoardCamera {
     entityId: string;
     /** Hochauflösende Variante für das Vollbild */
     hdEntityId: string | null;
+    fallbacks?: string[];
     name: string;
     state: string;
     available: boolean;

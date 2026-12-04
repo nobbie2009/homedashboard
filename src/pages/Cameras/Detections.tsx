@@ -27,7 +27,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '');
 
 /** Gehört ein Frigate-Event zu dieser Board-Kamera? */
 export function eventMatchesCam(ev: FrigateEvent, cam: BoardCamera) {
-    return ev.entityId === cam.entityId || ev.entityId === cam.hdEntityId
+    return ev.entityId === cam.entityId || ev.entityId === cam.hdEntityId || !!cam.fallbacks?.includes(ev.entityId)
         || norm(ev.camera) === norm(cam.name)
         || cam.entityId.startsWith(`${ev.entityId}_`);
 }

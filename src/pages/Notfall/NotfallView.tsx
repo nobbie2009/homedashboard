@@ -2,11 +2,12 @@ import React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
 import {
-    Radiation, Siren, Route, Home, Phone, Printer, RotateCcw, Check, MapPin, PawPrint, Users, ArrowLeft, AlertTriangle, Navigation,
+    Radiation, Siren, Route, Home, Phone, Printer, RotateCcw, Check, MapPin, PawPrint, Users, ArrowLeft, AlertTriangle, Navigation, Package,
 } from 'lucide-react';
 import { useNotfall, NotfallList, CheckedMap, Shelter } from '../../hooks/useNotfall';
 import { useLage } from '../../hooks/useLage';
 import { useConfig } from '../../contexts/ConfigContext';
+import { VorratView } from './VorratView';
 
 const LIST_ICONS: Record<string, React.ElementType> = { abc: Radiation, krieg: Siren, ausweichen: Route };
 const LIST_COLORS: Record<string, string> = { abc: '#facc15', krieg: '#ef4444', ausweichen: '#22d3ee' };
@@ -177,6 +178,10 @@ export const NotfallView: React.FC = () => {
                         </button>
                     );
                 })}
+                <button onClick={() => setTab('vorrat')}
+                    className={clsx('hud-btn px-4 py-2.5 flex items-center gap-2 text-xs', tab === 'vorrat' && 'text-white bg-cyan-500/30')}>
+                    <Package className="w-4 h-4 text-emerald-300" />Notvorrat
+                </button>
                 <button onClick={() => setTab('unterkunft')}
                     className={clsx('hud-btn px-4 py-2.5 flex items-center gap-2 text-xs', tab === 'unterkunft' && 'text-white bg-cyan-500/30')}>
                     <Home className="w-4 h-4 text-cyan-300" />Unterkünfte &amp; Notruf
@@ -216,6 +221,8 @@ export const NotfallView: React.FC = () => {
                     <ListView list={list} checked={data.checked} color={color} onToggle={(item, v) => toggle(list.id, item, v)} />
                 </>
             )}
+
+            {tab === 'vorrat' && <VorratView printerOn={printerOn} say={(text, err) => setMsg({ text, error: err })} />}
 
             {tab === 'unterkunft' && data && (
                 <div className="grid grid-cols-12 gap-3">

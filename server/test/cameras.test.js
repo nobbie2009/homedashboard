@@ -31,7 +31,7 @@ assert.equal(baseName('Front Door Hochauflösung'), 'Front Door');
 assert.equal(baseName('Aussen Standardauflösung'), 'Aussen');
 assert.equal(baseName('Vorgarten'), 'Vorgarten');
 
-const cams = buildCameras(states);
+const cams = buildCameras(states, { hiddenNames: [] });
 const ids = cams.map(c => c.entityId);
 assert.ok(!ids.includes('camera.dwd_precipitation'), 'Wetterradar ausgeschlossen');
 assert.ok(!ids.includes('camera.vorgarten_schnappschusse'), 'Schnappschuss-Kamera ausgeschlossen');
@@ -43,11 +43,11 @@ assert.equal(cams[cams.length - 1].available, false, 'nicht verfügbare zuletzt'
 assert.equal(cams.length, 4);
 
 // explizite Auswahl + Namen
-const explicit = buildCameras(states, { cameras: ['camera.aussen_standardauflosung', 'camera.vorgarten'], names: { 'camera.vorgarten': 'Einfahrt' } });
+const explicit = buildCameras(states, { hiddenNames: [], cameras: ['camera.aussen_standardauflosung', 'camera.vorgarten'], names: { 'camera.vorgarten': 'Einfahrt' } });
 assert.deepEqual(explicit.map(c => c.name), ['Aussen', 'Einfahrt']);
 assert.equal(buildCameras(states, { hidden: ['camera.vorgarten'] }).find(c => c.entityId === 'camera.vorgarten'), undefined);
 
-const ctl = buildControls(states, cams, {}, 'input_select.guardian_modus');
+const ctl = buildControls(states, cams, { hiddenNames: [] }, 'input_select.guardian_modus');
 assert.deepEqual(ctl.sirens.map(s => s.entityId), ['siren.aussen_sirene', 'siren.front_door_sirene']);
 assert.equal(ctl.sirens[0].camera, 'camera.aussen_standardauflosung');
 assert.deepEqual(ctl.lights.map(l => l.entityId), ['light.vorgarten_flutlicht']);
@@ -78,3 +78,38 @@ assert.equal(needsPin({ kind: 'mode' }, 'select'), true);
 assert.equal(needsPin(null, 'on'), true);
 
 console.log('cameras.test.js: alle Tests bestanden');
+
+// Standard: „Aussen“ (andere Straße) ausgeblendet, samt Sirene und PTZ;
+// Frigate-Klingel „Generic_ONVIF-001“ wird mit „Front Door“ zusammengelegt
+{
+    const real = [...states, st('camera.generic_onvif_001', 'Generic_ONVIF-001', 'recording')];
+    const c = buildCameras(real);
+    assert.ok(!c.some(x => x.name === 'Aussen'), 'Aussen ausgeblendet');
+    const doors = c.filter(x => x.name === 'Front Door' || x.entityId === 'camera.generic_onvif_001');
+    assert.equal(doors.length, 1, 'Klingel nur einmal');
+    assert.equal(doors[0].entityId, 'camera.front_door_standardauflosung');
+    assert.equal(doors[0].hdEntityId, 'camera.front_door_hochauflosung');
+    assert.ok(doors[0].fallbacks.includes('camera.generic_onvif_001'));
+    // Vorgarten: Frigate-Kachel mit Reolink als Ersatzquelle
+    const vg = c.find(x => x.name === 'Vorgarten');
+    assert.equal(vg.entityId, 'camera.vorgarten');
+    assert.deepEqual(vg.fallbacks, ['camera.vorgarten_standardauflosung']);
+    const k = buildControls(real, c, {}, null);
+    assert.ok(!k.sirens.some(x => x.entityId === 'siren.aussen_sirene'));
+    assert.equal(k.ptz['camera.aussen_standardauflosung'], undefined);
+    // eigene Einstellungen überschreiben die Voreinstellung
+    assert.ok(buildCameras(real, { hiddenNames: [] }).some(x => x.name === 'Aussen'));
+    assert.equal(buildCameras(real, { merge: {} }).length, c.length + 1);
+    // ist die Frigate-Kamera nicht erreichbar, nimmt die Kachel Reolink
+    const down = real.map(x => (x.entity_id === 'camera.vorgarten' ? { ...x, state: 'unavailable' } : x));
+    assert.equal(buildCameras(down).find(x => x.name === 'Vorgarten').entityId, 'camera.vorgarten_standardauflosung');
+}
+
+// Ersatzquellen-Reihenfolge
+{
+    const { sourcesFor } = await import('../cameras.js');
+    const list = [{ entityId: 'camera.a', hdEntityId: 'camera.a_hd', fallbacks: ['camera.a_std', 'camera.a_hd'] }];
+    assert.deepEqual(sourcesFor('camera.a', list), ['camera.a', 'camera.a_std', 'camera.a_hd']);
+    assert.deepEqual(sourcesFor('camera.a_hd', list), ['camera.a_hd', 'camera.a', 'camera.a_std']);
+    assert.deepEqual(sourcesFor('camera.x', list), ['camera.x']);
+}
