@@ -167,7 +167,7 @@ Dashboard und als eigene Seite mit Karte (Navigation → „Flugradar").
 **Datenquelle:** Flightradar24 hat keine frei nutzbare API (nur kostenpflichtige
 Business-Pläne), das Auslesen der Website ist per Nutzungsbedingungen untersagt.
 Die Positionen kommen deshalb aus einem freien ADS-B-Community-Feed
-(`adsb.lol`, alternativ `airplanes.live`) — kein API-Key, keine Kosten. Für
+(`adsb.lol`, Ersatz `adsb.fi` und `airplanes.live`) — keine Kosten. Fällt eine Quelle aus oder antwortet mit 403/429, wird sie 30 Minuten übersprungen und die nächste genutzt (auch für die Militärluftlage im Lage-Index). adsb.lol erlaubt ohne Schlüssel ca. 500 Abrufe pro Tag, airplanes.live ist seit 2026 nur noch für Feeder offen, adsb.fi nur für private, nicht-kommerzielle Nutzung. Für
 Detailinfos verlinkt die Seite pro Flugzeug direkt auf flightradar24.com.
 
 **Einstellungen** (Admin → Ansicht → Flugradar):
@@ -178,9 +178,10 @@ Detailinfos verlinkt die Seite pro Flugzeug direkt auf flightradar24.com.
 | Breiten-/Längengrad | Optional. Leer = der Wetter-Standort wird automatisch geokodiert |
 | Umkreis | Radius in km (5–400, Standard 60) |
 | Aktualisierung | Poll-Intervall der Anzeige in Sekunden (min. 10, Standard 20) |
-| Datenquelle | `adsb.lol` oder `airplanes.live` |
+| Datenquelle | `adsb.lol`, `adsb.fi` oder `airplanes.live` (bevorzugte Quelle, die anderen als Ersatz) |
+| adsb.lol-API-Schlüssel | Optional, wird als `x-api-key` gesendet und hebt das Tageslimit an |
 
-Der Abruf läuft über das Backend (`GET /api/flights`) und wird dort 15 Sekunden
+Der Abruf läuft über das Backend (`GET /api/flights`) und wird dort 30 Sekunden
 gecached. Egal wie viele Tablets die Anzeige offen haben, der Feed sieht nur
 einen Client — die Community-Feeds bitten um maximal einen Request pro Sekunde.
 Fällt der Feed aus, zeigt das Dashboard die letzten bekannten Positionen mit dem
