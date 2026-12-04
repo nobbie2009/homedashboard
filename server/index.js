@@ -2538,6 +2538,15 @@ app.post('/api/notfall/print-mappe', async (req, res) => {
     }
 });
 
+app.post('/api/notfall/nina-test', async (req, res) => {
+    try {
+        res.json({ success: true, ...(await notfall.printNinaTest()) });
+    } catch (e) {
+        if (e instanceof printer.PrinterError) return sendPrinterError(res, e);
+        res.status(e.status || 500).json({ error: e.message });
+    }
+});
+
 app.get('/api/notfall/autoprint', (req, res) => {
     res.json(notfall.autoPrintStatus());
 });

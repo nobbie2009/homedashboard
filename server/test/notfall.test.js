@@ -135,3 +135,19 @@ console.log('notfall.test.js: Autodruck bestanden');
     }
 }
 console.log('notfall.test.js: NINA-Druck bestanden');
+
+// --- Testdruck einer NINA-Warnung ---
+{
+    const { initNotfall, printNinaTest } = await import('../notfall.js');
+    const out = [];
+    initNotfall({ getConfig: () => ({}), broadcast: () => {}, printSlip: async (z) => { out.push(z); } });
+    await printNinaTest();
+    assert.equal(out.length, 1);
+    const z = out[0];
+    assert.match(z.title, /TEST/);
+    assert.equal(z.zeilen[0], '*** TEST – KEINE ECHTE WARNUNG ***');
+    assert.equal(z.zeilen[z.zeilen.length - 1], '*** TEST – KEINE ECHTE WARNUNG ***');
+    assert.ok(z.zeilen.includes('HANDLUNGSEMPFEHLUNG'));
+    assert.ok(z.zeilen.some(l => l.startsWith('Gebiet: Stadt Nordhausen')));
+    console.log('--- Vorschau Testwarnung ---\n' + [z.title, z.untertitel, ...z.zeilen].join('\n'));
+}

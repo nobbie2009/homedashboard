@@ -355,6 +355,47 @@ async function ninaDetail(w) {
     try { return await deps.fetchNinaDetail(w.id); } catch { return null; }
 }
 
+/**
+ * Realistische Beispielwarnung im NINA/MoWaS-Format zum Testen des Drucks.
+ * Deutlich als Test gekennzeichnet.
+ */
+export const NINA_TEST_DETAIL = {
+    id: 'TEST', msgType: 'Alert', status: 'Exercise',
+    headline: 'Gefahrstoffaustritt nach Großbrand in einem Gewerbebetrieb',
+    severity: 'Severe',
+    areas: ['Stadt Nordhausen', 'Gemeinde Werther', 'Gemeinde Hohenstein'],
+    description: [
+        'In einem Gewerbebetrieb im Stadtgebiet Nordhausen ist es zu einem Großbrand gekommen. Dabei werden Rauchgase und Schadstoffe freigesetzt.',
+        'Die Rauchwolke zieht mit dem Wind in Richtung Nordost. Die Feuerwehr führt Messungen durch. Eine Gesundheitsgefährdung kann derzeit nicht ausgeschlossen werden.',
+    ],
+    instruction: [
+        '- Suchen Sie umgehend ein Gebäude auf.',
+        '- Halten Sie Fenster und Türen geschlossen.',
+        '- Schalten Sie Lüftungs- und Klimaanlagen aus.',
+        '- Nehmen Sie Kinder, Haustiere und Hilfsbedürftige ins Haus.',
+        '- Meiden Sie das betroffene Gebiet und folgen Sie den Anweisungen der Einsatzkräfte.',
+        '- Informieren Sie Ihre Nachbarn.',
+        '- Achten Sie auf Durchsagen im Radio (MDR Thüringen) und Meldungen in der Warn-App NINA.',
+        '- Wählen Sie den Notruf 112 nur in Notfällen.',
+    ],
+    sender: 'Landratsamt Nordhausen – Untere Katastrophenschutzbehörde',
+};
+
+/** Testdruck einer Warnung (Format wie eine echte NINA-Warnung). */
+export async function printNinaTest() {
+    if (!deps?.printSlip) throw new Error('Drucker nicht verfügbar');
+    const now = Date.now();
+    const zeilen = [
+        '*** TEST – KEINE ECHTE WARNUNG ***',
+        '',
+        ...ninaLines({ id: 'TEST', scope: 'Region' }, { ...NINA_TEST_DETAIL, sent: new Date(now).toISOString(), expires: new Date(now + 6 * 3600000).toISOString() }),
+        '',
+        '*** TEST – KEINE ECHTE WARNUNG ***',
+    ];
+    await deps.printSlip({ title: 'NINA-Warnung (TEST)', untertitel: `Testdruck ${fmtTime(now)}`, zeilen });
+    return { zeilen: zeilen.length };
+}
+
 /** Ein Zettel mit allen aktuellen Warnungen (für die Notfallmappe). */
 export async function ninaSlip(snap) {
     const list = ninaWarnings(snap);
