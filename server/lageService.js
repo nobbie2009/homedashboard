@@ -51,9 +51,10 @@ let snapshot = null;
 let running = false;
 let timer = null;
 // Nur im Speicher (zu groß für lage_state.json): Daten für das Lage-Board
+const adsbKey = () => deps?.getConfig()?.flights?.adsbLolKey || null;
 const live = { radiation: null, aircraft: null, news: null, grid: null, pegel: null, quakes: null, gdacs: null, cyber: null };
 const BOARD_TTL = {
-    aircraft: 60 * 1000, news: 3 * 60 * 1000, radiation: 30 * 60 * 1000,
+    aircraft: 2 * 60 * 1000, news: 3 * 60 * 1000, radiation: 30 * 60 * 1000,
     grid: 50 * 1000, pegel: 10 * 60 * 1000, quakes: 10 * 60 * 1000, gdacs: 15 * 60 * 1000, cyber: 30 * 60 * 1000,
 };
 const gridHistory = []; // [ts, hz] der letzten Stunde
@@ -211,7 +212,7 @@ async function collect(force = false) {
     }
     if (due('air', now, force)) {
         jobs.push(runSource('air', async () => {
-            const ac = await fetchMilitaryAircraft();
+            const ac = await fetchMilitaryAircraft(adsbKey());
             live.aircraft = { at: now, list: classifyAircraft(ac, cfg.air), total: ac.length };
             const a = analyseAircraft(ac, cfg.air);
             state.data.air = { ...a, at: now };
@@ -583,7 +584,7 @@ export async function getBoardData() {
     if (!loc) loc = await resolveLocation(cfg).catch(() => ({ lat: 51.5, lon: 10.79 }));
     await Promise.all([
         freshen('aircraft', async () => {
-            const ac = await fetchMilitaryAircraft();
+            const ac = await fetchMilitaryAircraft(adsbKey());
             return { list: classifyAircraft(ac, cfg.air), total: ac.length };
         }),
         freshen('news', async () => ({ items: latestNews(await fetchTagesschau()) })),

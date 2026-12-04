@@ -3,6 +3,8 @@
  * öffentliche, kostenlose Schnittstellen ohne API-Key.
  */
 
+import { fetchMilitary } from './adsb.js';
+
 const UA = 'FamilyHub-Dashboard/1.0 (private home dashboard; LAGE-Index)';
 const TIMEOUT_MS = 20000;
 
@@ -168,16 +170,14 @@ export const DEFAULT_AIR = {
     eastBox: { minLat: 43, maxLat: 60, minLon: 18, maxLon: 32 },
 };
 
-export async function fetchMilitaryAircraft() {
-    let data;
-    try {
-        data = await getJson('https://api.adsb.lol/v2/mil');
-    } catch (e) {
-        // Ersatzquelle mit gleichem Format
-        data = await getJson('https://api.airplanes.live/v2/mil');
-    }
-    return Array.isArray(data.ac) ? data.ac : [];
+/** Militärflugzeuge (adsb.lol → adsb.fi → airplanes.live, siehe adsb.js). */
+export async function fetchMilitaryAircraft(apiKey = null) {
+    const { list, source } = await fetchMilitary({ apiKey });
+    lastAirSource = source;
+    return list;
 }
+let lastAirSource = null;
+export const airSource = () => lastAirSource;
 
 const trimCs = (s) => String(s || '').trim();
 

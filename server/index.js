@@ -2154,7 +2154,7 @@ app.get('/api/flights', async (req, res) => {
         const radiusKm = parseFloat(req.query.radius ?? cfg.radiusKm) || 60;
         const limit = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 50));
 
-        const result = await getFlights({ lat, lon, radiusKm, source: cfg.source });
+        const result = await getFlights({ lat, lon, radiusKm, source: cfg.source, apiKey: cfg.adsbLolKey || null });
 
         res.json({
             ...result,

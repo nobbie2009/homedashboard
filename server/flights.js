@@ -13,19 +13,26 @@
  * MIN_UPSTREAM_INTERVAL_MS nach draußen (die Feeds bitten um max. 1 Req/s).
  */
 
+import { tryFeeds } from './adsb.js';
+
 const SOURCES = {
     'adsb.lol': {
         label: 'adsb.lol',
+        apiKey: true,
         url: (lat, lon, radiusNm) => `https://api.adsb.lol/v2/point/${lat}/${lon}/${radiusNm}`,
     },
+    'adsb.fi': {
+        label: 'adsb.fi',
+        url: (lat, lon, radiusNm) => `https://opendata.adsb.fi/api/v3/lat/${lat}/lon/${lon}/dist/${radiusNm}`,
+    },
     'airplanes.live': {
-        label: 'airplanes.live',
+        label: 'airplanes.live (nur Feeder)',
         url: (lat, lon, radiusNm) => `https://api.airplanes.live/v2/point/${lat}/${lon}/${radiusNm}`,
     },
 };
 
 const DEFAULT_SOURCE = 'adsb.lol';
-const CACHE_TTL_MS = 15 * 1000;
+const CACHE_TTL_MS = 30 * 1000;
 const MIN_UPSTREAM_INTERVAL_MS = 5 * 1000;
 const REQUEST_TIMEOUT_MS = 8000;
 const GEOCODE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -110,50 +117,25 @@ function normalizeAircraft(raw, homeLat, homeLon) {
     };
 }
 
-async function fetchUpstream(sourceKey, lat, lon, radiusKm) {
-    const source = SOURCES[sourceKey] || SOURCES[DEFAULT_SOURCE];
+async function fetchUpstream(sourceKey, lat, lon, radiusKm, apiKey = null) {
     // The feeds take nautical miles and cap out at 250 nm.
     const radiusNm = Math.min(250, Math.max(1, Math.round(radiusKm / KM_PER_NM)));
-    const url = source.url(lat.toFixed(4), lon.toFixed(4), radiusNm);
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
-    try {
-        const res = await fetch(url, {
-            signal: controller.signal,
-            headers: {
-                'Accept': 'application/json',
-                // The community feeds ask for an identifiable client.
-                'User-Agent': 'HomeDashboard/1.0 (+https://github.com/nobbie2009/homedashboard)',
-            },
-        });
-
-        if (!res.ok) {
-            throw new Error(`${source.label} antwortete mit HTTP ${res.status}`);
-        }
-
-        const data = await res.json();
-        const list = Array.isArray(data.ac) ? data.ac
-            : Array.isArray(data.aircraft) ? data.aircraft
-            : Array.isArray(data) ? data
-            : [];
-
-        return list
-            .map(item => normalizeAircraft(item, lat, lon))
-            .filter(Boolean)
-            .filter(f => f.distanceKm <= radiusKm)
-            .sort((a, b) => a.distanceKm - b.distanceKm);
-    } finally {
-        clearTimeout(timer);
-    }
+    // Gewählte Quelle zuerst, die anderen als Ersatz (gleiches Datenformat)
+    const sources = Object.entries(SOURCES).map(([key, s]) => ({ key, ...s }));
+    const { list, source } = await tryFeeds(sources, s => s.url(lat.toFixed(4), lon.toFixed(4), radiusNm), { apiKey, prefer: sourceKey });
+    const flights = list
+        .map(item => normalizeAircraft(item, lat, lon))
+        .filter(Boolean)
+        .filter(f => f.distanceKm <= radiusKm)
+        .sort((a, b) => a.distanceKm - b.distanceKm);
+    return { flights, source };
 }
 
 /**
  * Cached flight lookup around a point.
  * @returns {Promise<{flights: Array, source: string, updatedAt: number, stale: boolean, error?: string}>}
  */
-export async function getFlights({ lat, lon, radiusKm, source } = {}) {
+export async function getFlights({ lat, lon, radiusKm, source, apiKey = null } = {}) {
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
         throw new Error('Ungültige Koordinaten');
     }
@@ -178,10 +160,10 @@ export async function getFlights({ lat, lon, radiusKm, source } = {}) {
 
     const promise = (async () => {
         try {
-            const flights = await fetchUpstream(sourceKey, lat, lon, radius);
+            const { flights, source: usedSource } = await fetchUpstream(sourceKey, lat, lon, radius, apiKey);
             const data = {
                 flights,
-                source: SOURCES[sourceKey].label,
+                source: usedSource,
                 center: { lat, lon },
                 radiusKm: radius,
                 updatedAt: Date.now(),

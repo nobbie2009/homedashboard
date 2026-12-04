@@ -943,8 +943,21 @@ const AdminSettings: React.FC = () => {
                                             className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500"
                                         >
                                             <option value="adsb.lol">adsb.lol (Standard)</option>
-                                            <option value="airplanes.live">airplanes.live</option>
+                                            <option value="adsb.fi">adsb.fi</option>
+                                            <option value="airplanes.live">airplanes.live (nur für Feeder)</option>
                                         </select>
+                                        <p className="text-xs text-slate-500 mt-1">Fällt die gewählte Quelle aus, werden die anderen automatisch genutzt (gilt auch für die Militärluftlage im Lage-Index).</p>
+                                    </div>
+                                    <div className="col-span-2">
+                                        <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">adsb.lol-API-Schlüssel (optional – ohne Schlüssel ca. 500 Abrufe pro Tag)</label>
+                                        <input
+                                            type="password"
+                                            autoComplete="off"
+                                            defaultValue={config.flights?.adsbLolKey || ''}
+                                            onBlur={(e) => updateConfig({ flights: { ...config.flights, adsbLolKey: e.target.value.trim() || undefined } })}
+                                            placeholder="leer = ohne Schlüssel"
+                                            className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500"
+                                        />
                                     </div>
                                 </div>
                             </div>

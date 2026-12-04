@@ -157,8 +157,10 @@ export interface AppConfig {
         lon?: number;
         radiusKm?: number;
         refreshSeconds?: number;
-        /** ADS-B-Quelle: 'adsb.lol' | 'airplanes.live' */
+        /** ADS-B-Quelle: 'adsb.lol' | 'adsb.fi' | 'airplanes.live' (die anderen dienen als Ersatz) */
         source?: string;
+        /** Optionaler adsb.lol-Schlüssel (Header x-api-key) */
+        adsbLolKey?: string;
     };
     /**
      * Sichtbarkeit der Kacheln in der unteren Dashboard-Reihe. Nicht gesetzt
