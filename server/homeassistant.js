@@ -109,6 +109,13 @@ export async function callService(service, data = {}) {
     return haFetch('POST', `/api/services/${encodeURIComponent(domain)}/${encodeURIComponent(name)}`, data, 30000);
 }
 
+/** Dienst mit Rückgabewert (z. B. todo.get_items), HA ≥ 2024.8. */
+export async function callServiceResponse(service, data = {}) {
+    const [domain, name] = String(service || '').split('.');
+    if (!domain || !name) throw new Error(`Ungültiger Dienst: ${service}`);
+    return haFetch('POST', `/api/services/${encodeURIComponent(domain)}/${encodeURIComponent(name)}?return_response`, data, 30000);
+}
+
 /**
  * Licht rot blinken lassen: abwechselnd an (rot, voll) und aus, am Ende rot an.
  * Läuft im Hintergrund; Fehler werden nur geloggt.

@@ -244,6 +244,8 @@ export interface NotfallConfig {
     shelters?: NotfallShelter[];
     /** Notruf und Kontakte; fehlt = Voreinstellung */
     contacts?: { name: string; phone: string }[];
+    /** Eigene Vorratsposten, je Zeile: Gruppe | Name | Menge | Einheit */
+    vorratExtra?: string;
 }
 
 export interface FrigateConfig {
@@ -268,6 +270,10 @@ export interface CameraBoardConfig {
     extraControls?: string[];
     /** Kachel-Aktualisierung in Sekunden (Standard 2) */
     snapshotSec?: number;
+    /** Kameras nach Namen ausblenden, samt Sirene/Licht/PTZ (Standard: ["Aussen"]) */
+    hiddenNames?: string[];
+    /** Doppelte Kameras zusammenlegen: Name/Entity → Zielkamera (Standard: Generic_ONVIF-001 → Front Door) */
+    merge?: Record<string, string>;
 }
 
 export interface GuardianConfig {

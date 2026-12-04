@@ -519,6 +519,13 @@ export const LageAdmin: React.FC = () => {
                     </div>
 
                     <div>
+                        <label className={labelClass}>Eigene Posten für den Notvorrat (je Zeile: Gruppe | Name | Menge | Einheit). Personen, Katzen und Tage stellt ihr direkt auf der Seite ein.</label>
+                        <textarea className={`${inputClass} font-mono text-xs h-24`} defaultValue={notfallCfg.vorratExtra || ''}
+                            placeholder={'Katzen | Wurmkur | 2 | Tabletten\nKinder | Spiele / Bücher | 3 | Stück'}
+                            onBlur={e => updateNotfall({ vorratExtra: e.target.value.trim() || undefined })} />
+                    </div>
+
+                    <div>
                         <div className="flex items-center justify-between mb-2">
                             <label className={labelClass}>Notruf und Kontakte</label>
                             <button className={btnClass} onClick={() => updateNotfall({ contacts: [...contacts, { name: 'Neuer Kontakt', phone: '' }] })}>
@@ -621,6 +628,26 @@ export const LageAdmin: React.FC = () => {
                         <label className={labelClass}>Objekte (kommagetrennt, Frigate-Namen: person, car, dog, cat, bicycle, motorcycle, package …)</label>
                         <input className={inputClass} defaultValue={(frigateCfg.labels || ['person', 'car']).join(', ')}
                             onBlur={e => updateFrigate({ labels: e.target.value.split(',').map(x => x.trim()).filter(Boolean) })} />
+                    </div>
+                    <div className="md:col-span-2">
+                        <label className={labelClass}>Kameras nach Namen ausblenden, samt Sirene, Licht und PTZ (kommagetrennt; leer lassen = Voreinstellung „Aussen“, „-“ = keine)</label>
+                        <input className={inputClass} defaultValue={camBoard.hiddenNames ? camBoard.hiddenNames.join(', ') || '-' : ''} placeholder="Aussen"
+                            onBlur={e => {
+                                const v = e.target.value.trim();
+                                updateCamBoard({ hiddenNames: v === '' ? undefined : v === '-' ? [] : v.split(',').map(x => x.trim()).filter(Boolean) });
+                            }} />
+                    </div>
+                    <div className="md:col-span-2">
+                        <label className={labelClass}>Doppelte Kameras zusammenlegen, je Zeile „Name oder Entity = Zielkamera“ (leer = Voreinstellung „Generic_ONVIF-001 = Front Door“, „-“ = keine)</label>
+                        <textarea className={`${inputClass} font-mono text-xs h-20`} placeholder="Generic_ONVIF-001 = Front Door"
+                            defaultValue={camBoard.merge ? Object.entries(camBoard.merge).map(([k, v]) => `${k} = ${v}`).join('\n') || '-' : ''}
+                            onBlur={e => {
+                                const v = e.target.value.trim();
+                                if (v === '') return updateCamBoard({ merge: undefined });
+                                const m: Record<string, string> = {};
+                                if (v !== '-') for (const line of v.split('\n')) { const [k, t] = line.split('=').map(x => x.trim()); if (k && t) m[k] = t; }
+                                updateCamBoard({ merge: m });
+                            }} />
                     </div>
                     <div className="md:col-span-2">
                         <label className={labelClass}>Weitere Bedienelemente (Entity-IDs, kommagetrennt – z. B. Scheinwerfer vorn, Hauslichter)</label>

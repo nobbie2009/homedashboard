@@ -28,6 +28,7 @@ import * as guardian from './guardian.js';
 import * as cameraBoard from './cameras.js';
 import * as frigate from './frigate.js';
 import * as notfall from './notfall.js';
+import * as vorrat from './vorrat.js';
 import { Readable } from 'stream';
 
 const app = express();
@@ -2436,11 +2437,24 @@ app.get('/api/cameras/snapshot/:entityId', async (req, res) => {
     const id = req.params.entityId;
     if (!cameraBoard.CAMERA_ID.test(id)) return res.status(400).send('Ungültige Kamera');
     try {
-        const { res: up, clearTimer } = await lage.ha.fetchRaw(`/api/camera_proxy/${id}`, { timeout: 15000 });
-        const buf = Buffer.from(await up.arrayBuffer());
-        clearTimer();
-        res.set('Content-Type', up.headers.get('content-type') || 'image/jpeg');
+        // Fällt die Kamera aus (z. B. Frigate liefert kein Bild), wird die nächste Quelle derselben Kamera genommen
+        const { buf, type, src } = await cameraBoard.withFallback(id, async (src) => {
+            const { res: up, clearTimer, cancel } = await lage.ha.fetchRaw(`/api/camera_proxy/${src}`, { timeout: 8000 });
+            try {
+                const buf = Buffer.from(await up.arrayBuffer());
+                const type = up.headers.get('content-type') || 'image/jpeg';
+                if (!buf.length || !type.startsWith('image/')) throw new Error('kein Bild');
+                return { buf, type, src };
+            } catch (e) {
+                cancel();
+                throw e.name === 'AbortError' ? new Error('Zeitüberschreitung') : e;
+            } finally {
+                clearTimer();
+            }
+        });
+        res.set('Content-Type', type);
         res.set('Cache-Control', 'no-store');
+        res.set('X-Camera-Source', src);
         res.send(buf);
     } catch (e) {
         res.status(502).send(e.message);
@@ -2454,8 +2468,12 @@ app.get('/api/cameras/stream/:entityId', async (req, res) => {
     const abort = new AbortController();
     req.on('close', () => abort.abort());
     try {
-        const { res: up, clearTimer } = await lage.ha.fetchRaw(`/api/camera_proxy_stream/${id}`, { timeout: 15000, signal: abort.signal });
-        clearTimer();
+        const up = await cameraBoard.withFallback(id, async (src) => {
+            if (abort.signal.aborted) throw Object.assign(new Error('Client weg'), { name: 'AbortError', clientGone: true });
+            const { res: r, clearTimer } = await lage.ha.fetchRaw(`/api/camera_proxy_stream/${src}`, { timeout: 10000, signal: abort.signal });
+            clearTimer();
+            return r;
+        }, { hd: req.query.hd === '1' });
         res.set('Content-Type', up.headers.get('content-type') || 'multipart/x-mixed-replace');
         res.set('Cache-Control', 'no-store');
         const body = Readable.fromWeb(up.body);
@@ -2504,6 +2522,65 @@ app.post('/api/notfall/print', async (req, res) => {
     } catch (e) {
         if (e instanceof printer.PrinterError) return sendPrinterError(res, e);
         res.status(e.status || 500).json({ error: e.message });
+    }
+});
+
+// --- NOTVORRAT ---
+const SHOPPING_TODO_DEFAULT = 'todo.josi_und_norbert';
+
+app.get('/api/notfall/vorrat', (req, res) => {
+    res.json(vorrat.getVorrat());
+});
+
+app.post('/api/notfall/vorrat/item', (req, res) => {
+    try {
+        const { id, have, mhd } = req.body || {};
+        const device = security.getDevice(req.headers['x-device-id']);
+        res.json(vorrat.setItem(String(id), { have, mhd }, device?.name || null));
+    } catch (e) {
+        res.status(e.status || 500).json({ error: e.message });
+    }
+});
+
+app.post('/api/notfall/vorrat/settings', (req, res) => {
+    try {
+        res.json(vorrat.setSettings(req.body || {}));
+    } catch (e) {
+        res.status(e.status || 500).json({ error: e.message });
+    }
+});
+
+app.post('/api/notfall/vorrat/print', async (req, res) => {
+    try {
+        const zettel = vorrat.slip({ onlyMissing: req.body?.onlyMissing !== false });
+        await printer.printSlip(appConfig, zettel);
+        res.json({ success: true, zeilen: zettel.zeilen.length });
+    } catch (e) {
+        if (e instanceof printer.PrinterError) return sendPrinterError(res, e);
+        res.status(e.status || 500).json({ error: e.message });
+    }
+});
+
+// Fehlende Posten auf die Einkaufsliste (HA-Todo) – bereits vorhandene Einträge werden übersprungen
+app.post('/api/notfall/vorrat/shopping', async (req, res) => {
+    const entity = appConfig.printer?.todoEntity || SHOPPING_TODO_DEFAULT;
+    try {
+        const lines = vorrat.missingLines().map(m => m.text);
+        let existing = new Set();
+        try {
+            const r = await lage.ha.callServiceResponse('todo.get_items', { entity_id: entity, status: 'needs_action' });
+            const items = r?.service_response?.[entity]?.items || [];
+            existing = new Set(items.map(i => String(i.summary || '').split(':')[0].trim().toLowerCase()));
+        } catch { /* ältere HA-Versionen: ohne Abgleich */ }
+        const added = [];
+        for (const text of lines) {
+            if (existing.has(text.split(':')[0].trim().toLowerCase())) continue;
+            await lage.ha.callService('todo.add_item', { entity_id: entity, item: text });
+            added.push(text);
+        }
+        res.json({ success: true, entity, added, skipped: lines.length - added.length });
+    } catch (e) {
+        res.status(502).json({ error: e.message });
     }
 });
 
@@ -2811,6 +2888,7 @@ app.listen(PORT, '0.0.0.0', () => { // Bind to 0.0.0.0 for external access
     });
     frigate.initFrigate({ getConfig: () => appConfig });
     notfall.initNotfall({ getConfig: () => appConfig, broadcast: broadcastEvent });
+    vorrat.initVorrat({ getConfig: () => appConfig, broadcast: broadcastEvent });
     cameraBoard.initCameraBoard({
         getConfig: () => appConfig,
         getGuardian: () => guardian.getSnapshot(),
