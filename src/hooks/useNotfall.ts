@@ -99,6 +99,7 @@ export function useNotfall() {
 
     const print = (list: string, onlyOpen: boolean) => post('/api/notfall/print', { list, onlyOpen });
     const printMappe = (): Promise<{ printed: string[] }> => post('/api/notfall/print-mappe', {});
+    const printNinaTest = () => post('/api/notfall/nina-test', {});
 
-    return { data, error, reload: load, toggle, reset, print, printMappe, autoPrint };
+    return { data, error, reload: load, toggle, reset, print, printMappe, printNinaTest, autoPrint };
 }

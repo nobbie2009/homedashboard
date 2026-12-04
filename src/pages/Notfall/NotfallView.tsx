@@ -95,7 +95,7 @@ const ShelterCard: React.FC<{ s: Shelter }> = ({ s }) => (
  * dazu Unterkünfte und Notrufnummern. Abhaken wird auf allen Geräten geteilt.
  */
 export const NotfallView: React.FC = () => {
-    const { data, error, toggle, reset, print, printMappe, autoPrint } = useNotfall();
+    const { data, error, toggle, reset, print, printMappe, printNinaTest, autoPrint } = useNotfall();
     const { snapshot: lage } = useLage();
     const { config } = useConfig();
     const [params, setParams] = useSearchParams();
@@ -154,6 +154,18 @@ export const NotfallView: React.FC = () => {
                             } catch (e) { setMsg({ text: (e as Error).message, error: true }); }
                         }}>
                         <Printer className="w-4 h-4" />Notfallmappe drucken
+                    </button>
+                )}
+                {printerOn && (
+                    <button className="hud-btn px-3 py-2 text-xs flex items-center gap-1.5" title="Beispielwarnung im NINA-Format drucken (als TEST gekennzeichnet)"
+                        onClick={async () => {
+                            setMsg({ text: 'NINA-Testwarnung wird gedruckt …' });
+                            try {
+                                await printNinaTest();
+                                setMsg({ text: 'NINA-Testwarnung gedruckt' });
+                            } catch (e) { setMsg({ text: (e as Error).message, error: true }); }
+                        }}>
+                        <AlertTriangle className="w-4 h-4" />NINA-Test drucken
                     </button>
                 )}
                 {lage?.level && (
