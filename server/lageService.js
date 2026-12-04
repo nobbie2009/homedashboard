@@ -19,6 +19,10 @@ import {
     fetchBundestag, fetchSitzungswochenIcs, fetchNato, DEFAULT_AIR,
 } from './lageSources.js';
 
+import {
+    fetchFrequency, frequencyState, fetchPegel, fetchQuakes, fetchGdacs, fetchCyber, DEFAULT_GRID_URL,
+} from './lageExtras.js';
+
 const DEFAULT_AIR_BOXES = { bbox: DEFAULT_AIR.bbox, eastBox: DEFAULT_AIR.eastBox };
 import * as ha from './homeassistant.js';
 
@@ -47,8 +51,12 @@ let snapshot = null;
 let running = false;
 let timer = null;
 // Nur im Speicher (zu groß für lage_state.json): Daten für das Lage-Board
-const live = { radiation: null, aircraft: null, news: null };
-const BOARD_TTL = { aircraft: 60 * 1000, news: 3 * 60 * 1000, radiation: 30 * 60 * 1000 };
+const live = { radiation: null, aircraft: null, news: null, grid: null, pegel: null, quakes: null, gdacs: null, cyber: null };
+const BOARD_TTL = {
+    aircraft: 60 * 1000, news: 3 * 60 * 1000, radiation: 30 * 60 * 1000,
+    grid: 50 * 1000, pegel: 10 * 60 * 1000, quakes: 10 * 60 * 1000, gdacs: 15 * 60 * 1000, cyber: 30 * 60 * 1000,
+};
+const gridHistory = []; // [ts, hz] der letzten Stunde
 
 function loadState() {
     try {
@@ -82,6 +90,11 @@ export function lageConfig() {
         air: cfg.air || {},
         wikiArticles: Array.isArray(cfg.wikiArticles) && cfg.wikiArticles.length ? cfg.wikiArticles : DEFAULT_WIKI_ARTICLES,
         kontext: Array.isArray(cfg.kontext) ? cfg.kontext : [],
+        extras: {
+            gridUrl: typeof cfg.extras?.gridUrl === 'string' && cfg.extras.gridUrl.trim() ? cfg.extras.gridUrl.trim() : DEFAULT_GRID_URL,
+            pegelRadiusKm: Math.min(300, Math.max(10, Number(cfg.extras?.pegelRadiusKm) || 100)),
+            quakeMinMag: Math.min(9, Math.max(2.5, Number(cfg.extras?.quakeMinMag) || 4.5)),
+        },
         manualLevel: [1, 2, 3, 4].includes(cfg.manualLevel) ? cfg.manualLevel : null,
         manualNote: cfg.manualNote || '',
         alarm: {
@@ -553,8 +566,8 @@ async function freshen(key, fn) {
                 live[key] = { at: Date.now(), ...(await fn()) };
             } catch (e) {
                 console.warn(`[Lage-Board] ${key} fehlgeschlagen:`, e.message);
-                if (live[key]) live[key].error = e.message;
-                else live[key] = null;
+                    // letzte gute Daten behalten, nach TTL erneut versuchen
+                live[key] = live[key] ? { ...live[key], at: Date.now(), error: e.message } : { at: Date.now(), error: e.message };
             } finally {
                 boardLoads[key] = null;
             }
@@ -578,6 +591,17 @@ export async function getBoardData() {
             const r = await fetchRadiation(loc.lat, loc.lon, cfg.radiationRadiusKm);
             return { stations: radiationMap(r.nationwide) };
         }),
+        freshen('grid', async () => {
+            const hz = await fetchFrequency(cfg.extras.gridUrl);
+            const t = Date.now();
+            gridHistory.push([t, hz]);
+            while (gridHistory.length && gridHistory[0][0] < t - 3600000) gridHistory.shift();
+            return { hz, state: frequencyState(hz), history: gridHistory.slice() };
+        }),
+        freshen('pegel', async () => ({ stations: (await fetchPegel(loc, cfg.extras.pegelRadiusKm)).slice(0, 12) })),
+        freshen('quakes', async () => ({ list: (await fetchQuakes(loc)).filter(q => q.mag >= cfg.extras.quakeMinMag).slice(0, 60) })),
+        freshen('gdacs', async () => ({ list: (await fetchGdacs()).slice(0, 40) })),
+        freshen('cyber', async () => fetchCyber()),
     ]);
     const air = { ...DEFAULT_AIR_BOXES, ...(cfg.air || {}) };
     return {
@@ -586,6 +610,11 @@ export async function getBoardData() {
         aircraft: live.aircraft ? { ...live.aircraft, eastBox: air.eastBox, bbox: air.bbox } : null,
         news: live.news,
         wikiSeries: state.data.wiki?.series || null,
+        grid: live.grid,
+        pegel: live.pegel,
+        quakes: live.quakes,
+        gdacs: live.gdacs,
+        cyber: live.cyber,
     };
 }
 

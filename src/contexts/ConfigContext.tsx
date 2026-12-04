@@ -203,6 +203,7 @@ export interface AppConfig {
     /** Jarvis-Guardian aus Home Assistant (Eskalationsstufe 0–5) */
     guardian?: GuardianConfig;
     cameraBoard?: CameraBoardConfig;
+    frigate?: FrigateConfig;
     printer?: {
         /** Basis-URL der Pi-API; leer = http://192.168.178.178:8765 */
         url?: string;
@@ -228,6 +229,15 @@ export interface LageHaAction {
     /** nur bei type 'blink' */
     entity?: string;
     seconds?: number;
+}
+
+export interface FrigateConfig {
+    /** Frigate-URL, z. B. http://192.168.1.10:5000 (interner Port ohne Login) */
+    url?: string;
+    /** Nur diese Objekte zeigen (Standard: person, car) */
+    labels?: string[];
+    /** Frigate-Kamera → HA-Entity, falls die Namen abweichen */
+    cameraMap?: Record<string, string>;
 }
 
 export interface CameraBoardConfig {
@@ -269,6 +279,15 @@ export interface LageConfig {
     radiationAlarm?: number;
     wikiArticles?: string[];
     kontext?: { id: string; label: string; from: string; to: string }[];
+    /** Zusatzquellen des Lage-Boards (nur Anzeige) */
+    extras?: {
+        /** Quelle der Netzfrequenz (JSON, XML oder Text mit dem Hz-Wert) */
+        gridUrl?: string;
+        /** Umkreis für Pegelstände in km (Standard 100) */
+        pegelRadiusKm?: number;
+        /** Erdbeben ab dieser Magnitude (Standard 4,5) */
+        quakeMinMag?: number;
+    };
     manualLevel?: number | null;
     manualNote?: string;
     alarm?: {

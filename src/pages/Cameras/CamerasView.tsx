@@ -10,6 +10,8 @@ import {
     useCameraBoard, cameraSnapshotUrl, cameraStreamUrl, BoardCamera, BoardSwitch, ActionRequest, PtzDir, CameraBoardData,
 } from '../../hooks/useCameraBoard';
 import { PinConfirmOverlay } from '../../components/overlays/PinConfirmOverlay';
+import { useFrigate, FrigateEvent, frigateMediaUrl } from '../../hooks/useFrigate';
+import { DetectionStrip, DetectionModal, eventMatchesCam, LabelIcon, labelDe, labelColor, ago } from './Detections';
 
 const fmtTime = (ts?: number | null) => ts
     ? new Date(ts).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
@@ -109,16 +111,18 @@ const SwitchButton: React.FC<{ sw: BoardSwitch; kind: 'light' | 'siren'; onAct: 
 
 const CameraTile: React.FC<{
     cam: BoardCamera; deviceId: string; intervalSec: number; ring: string | null;
-    lights: BoardSwitch[]; sirens: BoardSwitch[];
+    lights: BoardSwitch[]; sirens: BoardSwitch[]; lastEvent?: FrigateEvent;
     onOpen: () => void; onSwitch: (sw: BoardSwitch, on: boolean, kind: 'light' | 'siren') => void;
-}> = ({ cam, deviceId, intervalSec, ring, lights, sirens, onOpen, onSwitch }) => {
+}> = ({ cam, deviceId, intervalSec, ring, lights, sirens, lastEvent, onOpen, onSwitch }) => {
+    // KI-Treffer der letzten 10 Minuten am Bild zeigen
+    const recent = lastEvent && lastEvent.start && (lastEvent.active || Date.now() - lastEvent.start < 600000) ? lastEvent : null;
     const [stale, setStale] = React.useState(false);
     const [now, setNow] = React.useState(Date.now());
     React.useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
     return (
         <div
             className="hud-panel relative overflow-hidden bg-black aspect-video group"
-            style={ring ? { boxShadow: `0 0 0 3px ${ring}` } : undefined}
+            style={recent?.active ? { boxShadow: `0 0 0 3px ${labelColor(recent.label)}, 0 0 24px ${labelColor(recent.label)}` } : ring ? { boxShadow: `0 0 0 3px ${ring}` } : undefined}
         >
             <button className="absolute inset-0" onClick={onOpen} aria-label={`${cam.name} im Vollbild`}>
                 {cam.available
@@ -126,10 +130,15 @@ const CameraTile: React.FC<{
                     : <div className="w-full h-full flex flex-col items-center justify-center text-slate-500"><VideoOff className="w-8 h-8 mb-2" /><span className="text-xs">offline</span></div>}
             </button>
             <div className="absolute top-0 inset-x-0 p-2 flex items-center gap-2 bg-gradient-to-b from-black/80 to-transparent pointer-events-none">
-                <span className="hud-title text-[11px]">CAM · {cam.name}</span>
-                {cam.recording && <span className="flex items-center gap-1 text-[10px] font-bold text-red-400"><Circle className="w-2.5 h-2.5 fill-red-500 text-red-500 animate-pulse" />REC</span>}
+                <span className="hud-title text-[11px] truncate min-w-0">CAM · {cam.name}</span>
+                {cam.recording && <span className="flex-shrink-0 flex items-center gap-1 text-[10px] font-bold text-red-400"><Circle className="w-2.5 h-2.5 fill-red-500 text-red-500 animate-pulse" />REC</span>}
                 {stale && <span className="text-[10px] font-bold text-amber-400">KEIN BILD</span>}
-                <span className="ml-auto text-[11px] font-mono text-white/70">{new Date(now).toLocaleTimeString('de-DE')}</span>
+                {recent && (
+                    <span className={clsx('flex-shrink-0 whitespace-nowrap flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/70 text-[10px] font-bold', recent.active && 'hud-blink')} style={{ color: labelColor(recent.label) }}>
+                        <LabelIcon label={recent.label} className="w-3 h-3" />{labelDe(recent.label).toUpperCase()} · {recent.active ? 'JETZT' : ago(recent.start)}
+                    </span>
+                )}
+                <span className="ml-auto flex-shrink-0 text-[11px] font-mono text-white/70">{new Date(now).toLocaleTimeString('de-DE')}</span>
             </div>
             <div className="absolute bottom-0 inset-x-0 p-2 flex items-center gap-1.5 bg-gradient-to-t from-black/80 to-transparent">
                 {lights.map(l => <SwitchButton key={l.entityId} sw={l} kind="light" compact onAct={(sw, on) => onSwitch(sw, on, 'light')} />)}
@@ -157,6 +166,9 @@ export const CamerasView: React.FC = () => {
     const [pinLoading, setPinLoading] = React.useState(false);
     const [toast, setToast] = React.useState<{ text: string; error?: boolean } | null>(null);
     const [busy, setBusy] = React.useState(false);
+    const { data: frigate } = useFrigate(40);
+    const [detail, setDetail] = React.useState<FrigateEvent | null>(null);
+    const camEvents = (cam: BoardCamera) => (frigate?.events || []).filter(e => eventMatchesCam(e, cam));
 
     React.useEffect(() => {
         if (!toast) return;
@@ -310,9 +322,12 @@ export const CamerasView: React.FC = () => {
                     <div className={clsx('grid gap-3', cols)}>
                         {cams.map((c, i) => (
                             <CameraTile key={c.entityId} cam={c} deviceId={deviceId} intervalSec={data?.snapshotSec || 2} ring={ring}
-                                lights={camLights(c.entityId)} sirens={camSirens(c.entityId)}
+                                lights={camLights(c.entityId)} sirens={camSirens(c.entityId)} lastEvent={camEvents(c)[0]}
                                 onOpen={() => setOpenIdx(i)} onSwitch={onSwitch} />
                         ))}
+                    </div>
+                    <div className="mt-3">
+                        <DetectionStrip data={frigate} cameras={cams} deviceId={deviceId} onSelect={setDetail} />
                     </div>
                 </div>
 
@@ -416,6 +431,19 @@ export const CamerasView: React.FC = () => {
                                 </button>
                             </>
                         )}
+                        {camEvents(open).length > 0 && (
+                            <div className="absolute left-6 bottom-6 flex gap-2 max-w-[60%] overflow-x-auto" onClick={e => e.stopPropagation()}>
+                                {camEvents(open).slice(0, 6).map(ev => (
+                                    <button key={ev.id} onClick={() => setDetail(ev)}
+                                        className={clsx('flex-shrink-0 w-32 rounded-md overflow-hidden border bg-black text-left', ev.active ? 'border-red-500' : 'border-cyan-500/30')}>
+                                        <img src={frigateMediaUrl(ev.id, 'thumbnail', deviceId)} alt="" className="w-full h-16 object-cover" />
+                                        <div className="px-1.5 py-0.5 text-[10px] font-bold" style={{ color: labelColor(ev.label) }}>
+                                            {labelDe(ev.label).toUpperCase()} · <span className="text-cyan-200/80 font-normal">{ago(ev.start)}</span>
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
                         {ctl.ptz[open.entityId] && (
                             <div className="absolute right-6 bottom-6" onClick={e => e.stopPropagation()}>
                                 <PtzPad dirs={ctl.ptz[open.entityId]} run={id => run({ entityId: id, op: 'press' })} />
@@ -425,6 +453,11 @@ export const CamerasView: React.FC = () => {
                 </div>
                 </div>,
                 document.body
+            )}
+
+            {detail && (
+                <DetectionModal ev={detail} deviceId={deviceId} onClose={() => setDetail(null)}
+                    camName={cams.find(c => eventMatchesCam(detail, c))?.name || detail.camera} />
             )}
 
             {/* über dem Vollbild (z 9000) */}

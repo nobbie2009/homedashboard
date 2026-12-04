@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ShieldAlert, BellRing, Home as HomeIcon, Plus, Trash2, CalendarRange, PlayCircle, PlugZap, Shield, Search, Video } from 'lucide-react';
-import { useConfig, LageConfig, LageHaAction, GuardianConfig, CameraBoardConfig } from '../../contexts/ConfigContext';
+import { useConfig, LageConfig, LageHaAction, GuardianConfig, CameraBoardConfig, FrigateConfig } from '../../contexts/ConfigContext';
 import { GUARDIAN_STYLES } from '../../hooks/useGuardian';
 import { useSecurity } from '../../contexts/SecurityContext';
 import { getApiUrl, fetchWithTimeout } from '../../utils/api';
@@ -177,6 +177,14 @@ export const LageAdmin: React.FC = () => {
         }
     };
     const hiddenCams = camBoard.hidden || [];
+    const frigateCfg: FrigateConfig = config.frigate || {};
+    const updateFrigate = (partial: Partial<FrigateConfig>) => updateConfig({ frigate: { ...frigateCfg, ...partial } });
+    const checkFrigate = async () => {
+        const d = await post('/api/frigate/check', {}, 'frigate', 15000);
+        if (d) say('frigate', `✓ Frigate erreichbar (Version ${d.version})`);
+    };
+    const extras = lage.extras || {};
+    const updateExtras = (partial: Partial<NonNullable<LageConfig['extras']>>) => update({ extras: { ...extras, ...partial } });
 
     return (
         <div className="space-y-10">
@@ -421,6 +429,34 @@ export const LageAdmin: React.FC = () => {
                 </div>
             </section>
 
+            {/* Lage-Board */}
+            <section>
+                <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-2 flex items-center gap-2">
+                    <ShieldAlert className="w-5 h-5" /> Lage-Board (Zusatzquellen)
+                </h3>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mb-4 max-w-3xl">
+                    Nur Anzeige auf dem Board, fließen nicht in die LAGE-Stufe: Netzfrequenz, Pegelstände (PEGELONLINE, Bundeswasserstraßen),
+                    Erdbeben (USGS), Katastrophen-Alarme (GDACS) und Cyber-Warnungen (CERT-Bund).
+                </p>
+                <div className="grid md:grid-cols-3 gap-4 max-w-3xl">
+                    <div className="md:col-span-3">
+                        <label className={labelClass}>Quelle Netzfrequenz (leer = netzfrequenzmessung.de; JSON, XML oder Text mit Hz-Wert)</label>
+                        <input className={inputClass} defaultValue={extras.gridUrl || ''} placeholder="https://www.netzfrequenzmessung.de:9081/frequenz02.xml"
+                            onBlur={e => updateExtras({ gridUrl: e.target.value.trim() || undefined })} />
+                    </div>
+                    <div>
+                        <label className={labelClass}>Pegel-Umkreis (km)</label>
+                        <input type="number" min={10} max={300} className={inputClass} value={extras.pegelRadiusKm ?? 100}
+                            onChange={e => updateExtras({ pegelRadiusKm: Number(e.target.value) || 100 })} />
+                    </div>
+                    <div>
+                        <label className={labelClass}>Erdbeben ab Magnitude</label>
+                        <input type="number" min={4.5} max={9} step={0.5} className={inputClass} value={extras.quakeMinMag ?? 4.5}
+                            onChange={e => updateExtras({ quakeMinMag: Number(e.target.value) || 4.5 })} />
+                    </div>
+                </div>
+            </section>
+
             {/* Kamera-Board */}
             <section>
                 <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-2 flex items-center gap-2">
@@ -458,6 +494,23 @@ export const LageAdmin: React.FC = () => {
                             ))}
                         </div>
                     )}
+                    <div className="md:col-span-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                        <label className={labelClass}>
+                            Frigate-URL für die KI-Erkennungen (z. B. http://192.168.1.10:5000). Port 5000 ist der interne API-Port ohne Login –
+                            beim Frigate-Add-on in Home Assistant unter „Netzwerk“ freigeben. Leer = Leiste ausgeblendet.
+                        </label>
+                        <div className="flex gap-2">
+                            <input className={inputClass} defaultValue={frigateCfg.url || ''} placeholder="http://192.168.1.10:5000"
+                                onBlur={e => updateFrigate({ url: e.target.value.trim() || undefined })} />
+                            <button className={`${btnClass} whitespace-nowrap`} onClick={checkFrigate}><PlugZap className="w-4 h-4" /> Prüfen</button>
+                        </div>
+                        {msg.frigate && <div className="mt-1 text-xs font-mono text-slate-500">{msg.frigate}</div>}
+                    </div>
+                    <div className="md:col-span-2">
+                        <label className={labelClass}>Objekte (kommagetrennt, Frigate-Namen: person, car, dog, cat, bicycle, motorcycle, package …)</label>
+                        <input className={inputClass} defaultValue={(frigateCfg.labels || ['person', 'car']).join(', ')}
+                            onBlur={e => updateFrigate({ labels: e.target.value.split(',').map(x => x.trim()).filter(Boolean) })} />
+                    </div>
                     <div className="md:col-span-2">
                         <label className={labelClass}>Weitere Bedienelemente (Entity-IDs, kommagetrennt – z. B. Scheinwerfer vorn, Hauslichter)</label>
                         <input className={inputClass} defaultValue={(camBoard.extraControls || []).join(', ')} placeholder="light.scheinwerfer_vorn, switch.hoflicht"
