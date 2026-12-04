@@ -6,7 +6,7 @@ import {
     activeKontext, fillTemplate, matchRules, BUNDESTAG_RULES, NATO_RULES,
     parseIcsWeeks, inSitzungswoche, flightPatternPoints,
 } from '../lage.js';
-import { parseRss, analyseAircraft } from '../lageSources.js';
+import { parseRss, analyseAircraft, classifyAircraft } from '../lageSources.js';
 
 const H = 3600000;
 const now = Date.UTC(2026, 10, 3, 12, 0, 0);
@@ -218,6 +218,24 @@ const now = Date.UTC(2026, 10, 3, 12, 0, 0);
     assert.deepEqual(flightPatternPoints({ vipCount: 1 }).points, 0);
     assert.deepEqual(flightPatternPoints({ vipCount: 3, vipNight: 3, vipEast: 1 }).points, 3);
     console.log('OK  Flugdaten');
+}
+
+// Lage-Board: Kategorien für die Militärflug-Karte
+{
+    const list = classifyAircraft([
+        { hex: 'a', flight: 'GAF685  ', r: '16+01', t: 'A359', lat: 52.4, lon: 13.5, alt_baro: 35000, track: 90.4, gs: 450.2 },
+        { hex: 'b', flight: 'GAF241', r: '54+12', t: 'A400', lat: 50, lon: 8, alt_baro: 20000 },
+        { hex: 'c', flight: 'NATO01', t: 'E3TF', lat: 54, lon: 20, alt_baro: 30000 },
+        { hex: 'd', flight: 'RCH123', t: 'C17', lat: 49, lon: 7, alt_baro: 31000, squawk: '7700' },
+        { hex: 'e', t: 'E4B', lat: 50, lon: 9, alt_baro: 40000 },
+        { hex: 'f', t: 'C17', lat: 49, lon: 7, alt_baro: 'ground' },
+        { hex: 'g', t: 'C17', lat: 30, lon: -80, alt_baro: 30000 },
+    ]);
+    assert.deepEqual(list.map(a => [a.hex, a.cat]), [['a', 'vip'], ['b', 'airlift'], ['c', 'watched'], ['d', 'other'], ['e', 'doomsday']]);
+    assert.equal(list[0].cs, 'GAF685');
+    assert.equal(list[0].track, 90);
+    assert.equal(list[3].emergency, true);
+    console.log('OK  Lage-Board Flugkarte');
 }
 
 console.log('Alle LAGE-Tests bestanden.');

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Outlet, NavLink } from 'react-router-dom';
-import { ClipboardList, Lock, Unlock, Settings as SettingsIcon, Calendar, LayoutDashboard, GraduationCap, ClipboardCheck, Home, RefreshCw, WifiOff, Trophy, Sun, Moon, Clock, Music, Disc3, Droplets, Wrench, Plane, ShoppingCart } from 'lucide-react';
+import { ClipboardList, Lock, Unlock, Settings as SettingsIcon, Calendar, LayoutDashboard, GraduationCap, ClipboardCheck, Home, RefreshCw, WifiOff, Trophy, Sun, Moon, Clock, Music, Disc3, Droplets, Wrench, Plane, ShoppingCart, Video, Radar } from 'lucide-react';
 import { useKiosk } from '../../contexts/KioskContext';
 import { getApiUrl } from '../../utils/api';
 import { useSecurity } from '../../contexts/SecurityContext';
@@ -24,6 +24,7 @@ import { GuardianHeaderButton } from '../GuardianHeaderButton';
 const SCREENSAVER_NIGHT_IDLE_MS = 180000; // 3 minutes (clock screensaver fallback)
 const SCREENSAVER_CHECK_INTERVAL = 10000; // 10 seconds
 const IDLE_REDIRECT_MS = 180000; // 3 minutes
+const IDLE_EXEMPT = ['/lage', '/cameras'];
 
 export interface LayoutOutletContext {
     /** Ziel für `createPortal`, um Buttons in den Header zu legen. */
@@ -143,7 +144,8 @@ export const MainLayout: React.FC = () => {
     }, [config.screensaver, lastActivity]);
 
 
-    useIdleRedirect(IDLE_REDIRECT_MS, '/');
+    // Lage- und Kamera-Board bleiben als Dauer-Anzeige offen
+    useIdleRedirect(IDLE_REDIRECT_MS, '/', IDLE_EXEMPT);
 
     // Wisch-/Zieh-Scrollen mit Schwung für den Touchscreen-Kiosk.
     useDragScroll();
@@ -161,6 +163,7 @@ export const MainLayout: React.FC = () => {
         { path: '/bathroom', icon: Droplets, label: 'Bad' },
         { path: '/household', icon: Wrench, label: 'Haushalt' },
         { path: '/flights', icon: Plane, label: 'Flugradar' },
+        ...(config.cameraBoard?.enabled !== false ? [{ path: '/cameras', icon: Video, label: 'Kameras' }] : []),
     ];
 
     // Doorbell & Keyboard Logic
@@ -255,6 +258,21 @@ export const MainLayout: React.FC = () => {
 
                     {config.lage?.enabled !== false && config.lage?.showInHeader !== false && <LageHeaderButton />}
                     {config.guardian?.enabled !== false && <GuardianHeaderButton />}
+                    {config.lage?.enabled !== false && (
+                        <NavLink
+                            to="/lage"
+                            className={({ isActive }) => clsx(
+                                "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border transition-colors active:scale-95",
+                                isActive
+                                    ? "bg-cyan-500/20 border-cyan-400 text-cyan-600 dark:text-cyan-300"
+                                    : "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                            )}
+                            title="Lage-Board: Karten, Militärflüge, Eilmeldungen"
+                        >
+                            <Radar className="w-4 h-4" />
+                            <span className="whitespace-nowrap">Board</span>
+                        </NavLink>
+                    )}
 
                     {printerEnabled && (
                         <PrintButton

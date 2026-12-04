@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ShieldAlert, BellRing, Home as HomeIcon, Plus, Trash2, CalendarRange, PlayCircle, PlugZap, Shield, Search } from 'lucide-react';
-import { useConfig, LageConfig, LageHaAction, GuardianConfig } from '../../contexts/ConfigContext';
+import { ShieldAlert, BellRing, Home as HomeIcon, Plus, Trash2, CalendarRange, PlayCircle, PlugZap, Shield, Search, Video } from 'lucide-react';
+import { useConfig, LageConfig, LageHaAction, GuardianConfig, CameraBoardConfig } from '../../contexts/ConfigContext';
 import { GUARDIAN_STYLES } from '../../hooks/useGuardian';
 import { useSecurity } from '../../contexts/SecurityContext';
 import { getApiUrl, fetchWithTimeout } from '../../utils/api';
@@ -160,6 +160,23 @@ export const LageAdmin: React.FC = () => {
             say('guardian', d.candidates?.length ? '' : 'Keine Entity mit „guardian“ oder „eskalation“ im Namen gefunden.');
         }
     };
+
+    const camBoard: CameraBoardConfig = config.cameraBoard || {};
+    const updateCamBoard = (partial: Partial<CameraBoardConfig>) => updateConfig({ cameraBoard: { ...camBoard, ...partial } });
+    const [allCams, setAllCams] = useState<{ entityId: string; name: string; state: string }[] | null>(null);
+    const discoverCams = async () => {
+        say('cams', '…');
+        try {
+            const res = await fetchWithTimeout(`${getApiUrl()}/api/cameras/discover`, { headers: { 'x-device-id': deviceId } }, 30000);
+            const d = await res.json();
+            if (!res.ok || !d.success) throw new Error(d.error || `HTTP ${res.status}`);
+            setAllCams(d.cameras);
+            say('cams', d.cameras.length ? '' : 'Keine camera.*-Entities in Home Assistant gefunden.');
+        } catch (e) {
+            say('cams', `Fehler: ${(e as Error).message}`);
+        }
+    };
+    const hiddenCams = camBoard.hidden || [];
 
     return (
         <div className="space-y-10">
@@ -400,6 +417,51 @@ export const LageAdmin: React.FC = () => {
                                 </div>
                             ))}
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            {/* Kamera-Board */}
+            <section>
+                <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-2 flex items-center gap-2">
+                    <Video className="w-5 h-5" /> Kamera-Board
+                </h3>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mb-4 max-w-3xl">
+                    Seite „Kameras“: alle Kameras aus Home Assistant mit Guardian-Stufe, Flutlicht, Sirenen, PTZ, Modus und ALARMFALL.
+                    Kameras, Sirenen (siren.*), Flutlichter (Name mit Flutlicht/Spotlight/Scheinwerfer), PTZ-Knöpfe und Guardian-Skripte
+                    (Name mit „alarmfall“/„guardian“) werden automatisch erkannt. Sirene, ALARMFALL und Moduswechsel brauchen die Admin-PIN.
+                </p>
+                <div className="grid md:grid-cols-2 gap-4 max-w-3xl">
+                    <label className="flex items-center gap-3">
+                        <input type="checkbox" className={checkClass} checked={camBoard.enabled !== false} onChange={e => updateCamBoard({ enabled: e.target.checked })} />
+                        <span>Kamera-Board aktiv</span>
+                    </label>
+                    <div>
+                        <label className={labelClass}>Kachel-Aktualisierung (Sekunden)</label>
+                        <input type="number" min={1} max={30} className={inputClass} value={camBoard.snapshotSec ?? 2}
+                            onChange={e => updateCamBoard({ snapshotSec: Number(e.target.value) || 2 })} />
+                    </div>
+                    <div className="md:col-span-2">
+                        <button className={btnClass} onClick={discoverCams}><Search className="w-4 h-4" /> Kameras in HA anzeigen</button>
+                        {msg.cams && <div className="mt-2 text-xs font-mono text-slate-500">{msg.cams}</div>}
+                    </div>
+                    {allCams && allCams.length > 0 && (
+                        <div className="md:col-span-2 space-y-1">
+                            <div className="text-xs text-slate-500">Haken = auf dem Board zeigen (Wetterradar und Schnappschuss-Kameras sind automatisch ausgeblendet; Standard-/Hochauflösung werden zusammengelegt).</div>
+                            {allCams.map(c => (
+                                <label key={c.entityId} className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm bg-slate-100 dark:bg-slate-800">
+                                    <input type="checkbox" className={checkClass} checked={!hiddenCams.includes(c.entityId)}
+                                        onChange={e => updateCamBoard({ hidden: e.target.checked ? hiddenCams.filter(h => h !== c.entityId) : [...hiddenCams, c.entityId] })} />
+                                    <span className="font-mono">{c.entityId}</span>
+                                    <span className="text-slate-500 truncate">{c.name} · {c.state}</span>
+                                </label>
+                            ))}
+                        </div>
+                    )}
+                    <div className="md:col-span-2">
+                        <label className={labelClass}>Weitere Bedienelemente (Entity-IDs, kommagetrennt – z. B. Scheinwerfer vorn, Hauslichter)</label>
+                        <input className={inputClass} defaultValue={(camBoard.extraControls || []).join(', ')} placeholder="light.scheinwerfer_vorn, switch.hoflicht"
+                            onBlur={e => updateCamBoard({ extraControls: e.target.value.split(',').map(x => x.trim()).filter(Boolean) })} />
                     </div>
                 </div>
             </section>

@@ -15,9 +15,11 @@ import {
 } from './lage.js';
 import {
     fetchNinaLocal, fetchNinaNational, fetchRadiation, fetchMilitaryAircraft,
-    analyseAircraft, fetchTagesschau, fetchWikiPageviews, DEFAULT_WIKI_ARTICLES, normalizeArs,
-    fetchBundestag, fetchSitzungswochenIcs, fetchNato,
+    analyseAircraft, classifyAircraft, fetchTagesschau, fetchWikiPageviews, DEFAULT_WIKI_ARTICLES, normalizeArs,
+    fetchBundestag, fetchSitzungswochenIcs, fetchNato, DEFAULT_AIR,
 } from './lageSources.js';
+
+const DEFAULT_AIR_BOXES = { bbox: DEFAULT_AIR.bbox, eastBox: DEFAULT_AIR.eastBox };
 import * as ha from './homeassistant.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -44,6 +46,9 @@ let state = loadState();
 let snapshot = null;
 let running = false;
 let timer = null;
+// Nur im Speicher (zu groß für lage_state.json): Daten für das Lage-Board
+const live = { radiation: null, aircraft: null, news: null };
+const BOARD_TTL = { aircraft: 60 * 1000, news: 3 * 60 * 1000, radiation: 30 * 60 * 1000 };
 
 function loadState() {
     try {
@@ -194,6 +199,7 @@ async function collect(force = false) {
     if (due('air', now, force)) {
         jobs.push(runSource('air', async () => {
             const ac = await fetchMilitaryAircraft();
+            live.aircraft = { at: now, list: classifyAircraft(ac, cfg.air), total: ac.length };
             const a = analyseAircraft(ac, cfg.air);
             state.data.air = { ...a, at: now };
             pushSample('vip', now, a.vipCount);
@@ -205,6 +211,7 @@ async function collect(force = false) {
     if (due('news', now, force)) {
         jobs.push(runSource('news', async () => {
             const items = await fetchTagesschau();
+            live.news = { at: now, items: latestNews(items) };
             addRuleEvents(items, NEWS_RULES, 'Tagesschau', now);
             for (const item of items) {
                 if (item.breaking && BREAKING_PATTERN.test(`${item.title} ${item.topline} ${item.firstSentence}`)) {
@@ -253,6 +260,7 @@ async function collect(force = false) {
     if (due('radiation', now, force)) {
         jobs.push(runSource('radiation', async () => {
             const r = await fetchRadiation(loc.lat, loc.lon, cfg.radiationRadiusKm);
+            live.radiation = { at: now, stations: radiationMap(r.nationwide) };
             state.data.radiation = {
                 near: r.near.slice(0, 15).map(s => ({ name: s.name, value: s.value, distanceKm: s.distanceKm, end: s.end })),
                 nearAll: r.near.map(s => ({ name: s.name, value: s.value, distanceKm: s.distanceKm })),
@@ -516,6 +524,69 @@ async function checkAlarm(snap) {
     const r = await dispatchAlarm(snap);
     state.lastAlarm = { id: r.id, level: snap.level, ts: now, resolvedAt: null, payload: r.payload, results: r.results };
     snap.lastAlarm = state.lastAlarm;
+}
+
+// ---------------------------------------------------------------------------
+// Lage-Board (Karten und Eilmeldungen)
+// ---------------------------------------------------------------------------
+
+function latestNews(items) {
+    return [...items]
+        .sort((a, b) => (b.breaking - a.breaking) || (b.date - a.date))
+        .slice(0, 40)
+        .map(n => ({ id: n.id, title: n.title, topline: n.topline, firstSentence: n.firstSentence, date: n.date, breaking: n.breaking, url: n.url }));
+}
+
+function radiationMap(stations) {
+    return stations
+        .filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lon))
+        .map(s => ({ id: s.id, name: s.name, value: s.value, lat: Math.round(s.lat * 1000) / 1000, lon: Math.round(s.lon * 1000) / 1000 }));
+}
+
+const boardLoads = {};
+/** Quelle für das Board nachladen, wenn älter als ihre TTL (parallele Aufrufe teilen sich den Abruf). */
+async function freshen(key, fn) {
+    if (live[key] && Date.now() - live[key].at < BOARD_TTL[key]) return;
+    if (!boardLoads[key]) {
+        boardLoads[key] = (async () => {
+            try {
+                live[key] = { at: Date.now(), ...(await fn()) };
+            } catch (e) {
+                console.warn(`[Lage-Board] ${key} fehlgeschlagen:`, e.message);
+                if (live[key]) live[key].error = e.message;
+                else live[key] = null;
+            } finally {
+                boardLoads[key] = null;
+            }
+        })();
+    }
+    await boardLoads[key];
+}
+
+/** Daten für das Lage-Board: Strahlungskarte, Militärflugzeuge, Nachrichten. */
+export async function getBoardData() {
+    const cfg = lageConfig();
+    let loc = state.data.location;
+    if (!loc) loc = await resolveLocation(cfg).catch(() => ({ lat: 51.5, lon: 10.79 }));
+    await Promise.all([
+        freshen('aircraft', async () => {
+            const ac = await fetchMilitaryAircraft();
+            return { list: classifyAircraft(ac, cfg.air), total: ac.length };
+        }),
+        freshen('news', async () => ({ items: latestNews(await fetchTagesschau()) })),
+        freshen('radiation', async () => {
+            const r = await fetchRadiation(loc.lat, loc.lon, cfg.radiationRadiusKm);
+            return { stations: radiationMap(r.nationwide) };
+        }),
+    ]);
+    const air = { ...DEFAULT_AIR_BOXES, ...(cfg.air || {}) };
+    return {
+        location: loc,
+        radiation: live.radiation ? { ...live.radiation, warn: cfg.radiationWarn, alarm: cfg.radiationAlarm, radiusKm: cfg.radiationRadiusKm } : null,
+        aircraft: live.aircraft ? { ...live.aircraft, eastBox: air.eastBox, bbox: air.bbox } : null,
+        news: live.news,
+        wikiSeries: state.data.wiki?.series || null,
+    };
 }
 
 // ---------------------------------------------------------------------------

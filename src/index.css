@@ -185,3 +185,116 @@ html[data-design='family'] .media-card {
 html.dark[data-design='family'] .media-card {
   border-color: #44403c;
 }
+
+/* ------------------------------------------------------------------ */
+/* HUD-Look für Lage- und Kamera-Board („Kommandozentrale“)            */
+/* ------------------------------------------------------------------ */
+.hud {
+  --hud: #22d3ee;          /* Akzent (cyan) */
+  --hud-dim: rgba(34, 211, 238, 0.18);
+  --hud-bg: rgba(2, 12, 24, 0.82);
+  position: relative;
+  color: #cfefff;
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(34, 211, 238, 0.10), transparent 60%),
+    linear-gradient(rgba(34, 211, 238, 0.045) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, rgba(34, 211, 238, 0.045) 1px, transparent 1px) 0 0 / 40px 40px,
+    #020812;
+  border-radius: 1rem;
+  font-feature-settings: 'tnum';
+}
+/* Scanlines */
+.hud::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px);
+  z-index: 1;
+}
+.hud > * { position: relative; z-index: 2; }
+.hud-mono { font-family: ui-monospace, 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace; }
+
+.hud-panel {
+  position: relative;
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-dim);
+  border-radius: 0.6rem;
+  box-shadow: inset 0 0 24px rgba(34, 211, 238, 0.06), 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+/* Eckklammern */
+.hud-panel::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  border-radius: inherit;
+  --c: var(--hud);
+  background:
+    linear-gradient(var(--c), var(--c)) top left / 14px 2px,
+    linear-gradient(var(--c), var(--c)) top left / 2px 14px,
+    linear-gradient(var(--c), var(--c)) top right / 14px 2px,
+    linear-gradient(var(--c), var(--c)) top right / 2px 14px,
+    linear-gradient(var(--c), var(--c)) bottom left / 14px 2px,
+    linear-gradient(var(--c), var(--c)) bottom left / 2px 14px,
+    linear-gradient(var(--c), var(--c)) bottom right / 14px 2px,
+    linear-gradient(var(--c), var(--c)) bottom right / 2px 14px;
+  background-repeat: no-repeat;
+  opacity: 0.85;
+  z-index: 3;
+}
+.hud-title {
+  font-family: ui-monospace, 'JetBrains Mono', Menlo, Consolas, monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--hud);
+  text-shadow: 0 0 8px rgba(34, 211, 238, 0.6);
+}
+.hud-glow { text-shadow: 0 0 10px currentColor, 0 0 24px currentColor; }
+.hud-btn {
+  font-family: ui-monospace, 'JetBrains Mono', Menlo, Consolas, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  border: 1px solid var(--hud-dim);
+  background: rgba(34, 211, 238, 0.06);
+  color: #cfefff;
+  border-radius: 0.45rem;
+  transition: background 0.15s, box-shadow 0.15s, transform 0.1s;
+}
+.hud-btn:hover { background: rgba(34, 211, 238, 0.14); box-shadow: 0 0 12px rgba(34, 211, 238, 0.35); }
+.hud-btn:active { transform: scale(0.96); }
+.hud-btn:disabled { opacity: 0.35; }
+
+@keyframes hud-sweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.hud-radar {
+  width: 2.2rem; height: 2.2rem; border-radius: 9999px; position: relative;
+  border: 1px solid var(--hud-dim);
+  background: radial-gradient(circle, transparent 30%, rgba(34, 211, 238, 0.08) 31%, transparent 33%, transparent 62%, rgba(34, 211, 238, 0.08) 63%, transparent 65%);
+}
+.hud-radar::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  background: conic-gradient(from 0deg, rgba(34, 211, 238, 0.65), transparent 25%);
+  animation: hud-sweep 2.4s linear infinite;
+}
+@keyframes hud-ticker {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.hud-ticker { display: inline-flex; white-space: nowrap; animation: hud-ticker 60s linear infinite; }
+.hud-ticker:hover { animation-play-state: paused; }
+@keyframes hud-blink { 50% { opacity: 0.25; } }
+.hud-blink { animation: hud-blink 1.1s steps(1) infinite; }
+
+/* Leaflet im HUD: Kacheln abdunkeln und einfärben */
+.hud .leaflet-container { background: #020812; font-family: inherit; }
+.hud .hud-map .leaflet-tile-pane { filter: saturate(0.4) hue-rotate(160deg) brightness(0.85) contrast(1.1); }
+.hud .leaflet-popup-content-wrapper, .hud .leaflet-popup-tip {
+  background: rgba(2, 12, 24, 0.95); color: #cfefff; border: 1px solid rgba(34, 211, 238, 0.35);
+  box-shadow: 0 0 16px rgba(34, 211, 238, 0.25);
+}
+.hud .leaflet-popup-content { margin: 8px 10px; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; }

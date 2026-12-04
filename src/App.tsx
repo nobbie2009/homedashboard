@@ -17,6 +17,8 @@ import {
     BathroomView,
     HouseholdView,
     FlightsView,
+    CamerasView,
+    LageBoardView,
     PwaApp
 } from './pages';
 
@@ -61,6 +63,8 @@ function App() {
                                     <Route path="bathroom" element={<BathroomView />} />
                                     <Route path="household" element={<HouseholdView />} />
                                     <Route path="flights" element={<FlightsView />} />
+                                    <Route path="cameras" element={<CamerasView />} />
+                                    <Route path="lage" element={<LageBoardView />} />
                                     <Route path="admin" element={<AdminSettings />} />
                                     <Route path="*" element={<Navigate to="/" replace />} />
                                 </Route>
