@@ -440,8 +440,8 @@ export const LageAdmin: React.FC = () => {
                 </p>
                 <div className="grid md:grid-cols-3 gap-4 max-w-3xl">
                     <div className="md:col-span-3">
-                        <label className={labelClass}>Quelle Netzfrequenz (leer = netzfrequenzmessung.de; JSON, XML oder Text mit Hz-Wert)</label>
-                        <input className={inputClass} defaultValue={extras.gridUrl || ''} placeholder="https://www.netzfrequenzmessung.de:9081/frequenz02.xml"
+                        <label className={labelClass}>Eigene Quelle Netzfrequenz (optional – leer = automatisch: Energy-Charts, netzfrequenz.info, netzfrequenzmessung.de; JSON, XML oder Text mit Hz-Wert)</label>
+                        <input className={inputClass} defaultValue={extras.gridUrl || ''} placeholder="automatisch"
                             onBlur={e => updateExtras({ gridUrl: e.target.value.trim() || undefined })} />
                     </div>
                     <div>

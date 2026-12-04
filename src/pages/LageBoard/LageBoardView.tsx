@@ -33,7 +33,7 @@ interface CyberItem { title: string; severity: string | null; isNew: boolean; da
 
 interface BoardData {
     location: { lat: number; lon: number };
-    grid?: { at: number; hz?: number; state?: 'normal' | 'warn' | 'critical' | 'unknown'; history?: [number, number][]; error?: string } | null;
+    grid?: { at: number; hz?: number; source?: string; state?: 'normal' | 'warn' | 'critical' | 'unknown'; history?: [number, number][]; error?: string } | null;
     pegel?: { at: number; stations?: Pegel[]; error?: string } | null;
     quakes?: { at: number; list?: Quake[]; error?: string } | null;
     gdacs?: { at: number; list?: Gdacs[]; error?: string } | null;
@@ -528,7 +528,7 @@ export const LageBoardView: React.FC = () => {
                 </Panel>
 
                 <div className="col-span-12 xl:col-span-6 grid grid-cols-2 gap-3">
-                    <Panel title="Stromnetz · Frequenz" icon={Zap} right={data?.grid?.at ? ago(data.grid.at) : ''}>
+                    <Panel title="Stromnetz · Frequenz" icon={Zap} right={data?.grid?.source ? `${data.grid.source.split(' ')[0].toUpperCase()} · ${ago(data.grid.at)}` : data?.grid?.at ? ago(data.grid.at) : ''}>
                         {(() => {
                             const g = data?.grid;
                             const st = GRID_STATE[g?.state || 'unknown'];
@@ -540,7 +540,7 @@ export const LageBoardView: React.FC = () => {
                                     </div>
                                     <div className={clsx('text-[11px] font-bold tracking-widest', g?.state === 'critical' && 'hud-blink')} style={{ color: st.color }}>{st.label}</div>
                                     {g?.history && g.history.length > 2 && <Spark series={g.history.map(h => h[1])} color={st.color} />}
-                                    {g?.error && <div className="text-[10px] text-amber-300 mt-1 text-center">{g.error}</div>}
+                                    {g?.error && <div className="text-[10px] text-amber-300 mt-1 text-center break-words max-w-full">{g.hz !== undefined ? 'Letzter Wert – Abruf gestört: ' : ''}{g.error}</div>}
                                 </div>
                             );
                         })()}

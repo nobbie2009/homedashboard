@@ -20,7 +20,7 @@ import {
 } from './lageSources.js';
 
 import {
-    fetchFrequency, frequencyState, fetchPegel, fetchQuakes, fetchGdacs, fetchCyber, DEFAULT_GRID_URL,
+    fetchFrequency, frequencyState, fetchPegel, fetchQuakes, fetchGdacs, fetchCyber,
 } from './lageExtras.js';
 
 const DEFAULT_AIR_BOXES = { bbox: DEFAULT_AIR.bbox, eastBox: DEFAULT_AIR.eastBox };
@@ -91,7 +91,7 @@ export function lageConfig() {
         wikiArticles: Array.isArray(cfg.wikiArticles) && cfg.wikiArticles.length ? cfg.wikiArticles : DEFAULT_WIKI_ARTICLES,
         kontext: Array.isArray(cfg.kontext) ? cfg.kontext : [],
         extras: {
-            gridUrl: typeof cfg.extras?.gridUrl === 'string' && cfg.extras.gridUrl.trim() ? cfg.extras.gridUrl.trim() : DEFAULT_GRID_URL,
+            gridUrl: typeof cfg.extras?.gridUrl === 'string' && cfg.extras.gridUrl.trim() ? cfg.extras.gridUrl.trim() : null,
             pegelRadiusKm: Math.min(300, Math.max(10, Number(cfg.extras?.pegelRadiusKm) || 100)),
             quakeMinMag: Math.min(9, Math.max(2.5, Number(cfg.extras?.quakeMinMag) || 4.5)),
         },
@@ -592,11 +592,11 @@ export async function getBoardData() {
             return { stations: radiationMap(r.nationwide) };
         }),
         freshen('grid', async () => {
-            const hz = await fetchFrequency(cfg.extras.gridUrl);
+            const { hz, source } = await fetchFrequency(cfg.extras.gridUrl);
             const t = Date.now();
             gridHistory.push([t, hz]);
             while (gridHistory.length && gridHistory[0][0] < t - 3600000) gridHistory.shift();
-            return { hz, state: frequencyState(hz), history: gridHistory.slice() };
+            return { hz, source, state: frequencyState(hz), history: gridHistory.slice() };
         }),
         freshen('pegel', async () => ({ stations: (await fetchPegel(loc, cfg.extras.pegelRadiusKm)).slice(0, 12) })),
         freshen('quakes', async () => ({ list: (await fetchQuakes(loc)).filter(q => q.mag >= cfg.extras.quakeMinMag).slice(0, 60) })),
