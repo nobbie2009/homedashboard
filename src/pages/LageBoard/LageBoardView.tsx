@@ -4,7 +4,8 @@ import clsx from 'clsx';
 import { MapContainer, TileLayer, CircleMarker, Circle, Marker, Rectangle, Popup, Tooltip } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { RefreshCw, Radiation, Plane, Newspaper, ShieldAlert, Shield, Video, Activity, AlertTriangle, ExternalLink } from 'lucide-react';
+import { RefreshCw, Radiation, Plane, Newspaper, ShieldAlert, Shield, Video, Activity, AlertTriangle, ExternalLink, Zap, Waves, Globe2, Bug, ArrowUp, ArrowDown, ArrowRight, ScanEye } from 'lucide-react';
+import { useFrigate, LABELS_DE } from '../../hooks/useFrigate';
 import { useLage, LEVEL_STYLES, LageIndicator } from '../../hooks/useLage';
 import { useGuardian, GUARDIAN_STYLES } from '../../hooks/useGuardian';
 import { getApiUrl, fetchWithTimeout } from '../../utils/api';
@@ -25,8 +26,18 @@ interface Box { minLat: number; maxLat: number; minLon: number; maxLon: number }
 interface Station { id: string; name: string; value: number; lat: number; lon: number }
 interface NewsItem { id: string; title: string; topline: string; firstSentence: string; date: number; breaking: boolean; url: string | null }
 
+interface Pegel { id: string; name: string; water: string; distanceKm: number | null; value: number; unit: string; trend: number | null; ts: number | null; state: string; hsw: boolean }
+interface Quake { id: string; mag: number; place: string; time: number | null; depthKm: number | null; lat: number; lon: number; alert: string | null; tsunami: boolean; url: string | null; distanceKm: number | null }
+interface Gdacs { id: string; type: string; typeLabel: string; name: string; country: string; level: 'green' | 'orange' | 'red'; from: number | null; severity: string | null; lat: number; lon: number; url: string | null }
+interface CyberItem { title: string; severity: string | null; isNew: boolean; date: number | null; url: string | null }
+
 interface BoardData {
     location: { lat: number; lon: number };
+    grid?: { at: number; hz?: number; state?: 'normal' | 'warn' | 'critical' | 'unknown'; history?: [number, number][]; error?: string } | null;
+    pegel?: { at: number; stations?: Pegel[]; error?: string } | null;
+    quakes?: { at: number; list?: Quake[]; error?: string } | null;
+    gdacs?: { at: number; list?: Gdacs[]; error?: string } | null;
+    cyber?: { at: number; last24h?: number; kritisch?: number; hoch?: number; top?: CyberItem[]; error?: string } | null;
     radiation: { at: number; stations: Station[]; warn: number; alarm: number; radiusKm: number; error?: string } | null;
     aircraft: { at: number; list: Aircraft[]; total: number; eastBox: Box; bbox: Box; error?: string } | null;
     news: { at: number; items: NewsItem[]; error?: string } | null;
@@ -96,6 +107,34 @@ const AIR_CATS: Record<AirCat, { label: string; color: string; size: number }> =
     other: { label: 'Sonstige Militär', color: '#22d3ee', size: 16 },
 };
 
+const GDACS_COLORS = { red: '#ef4444', orange: '#f97316', green: '#22c55e' };
+const SEV_COLORS: Record<string, string> = { kritisch: '#e879f9', hoch: '#ef4444', mittel: '#facc15', niedrig: '#22d3ee' };
+const PEGEL_STATE: Record<string, { label: string; color: string }> = {
+    high: { label: 'HOCH', color: '#ef4444' }, normal: { label: 'NORMAL', color: '#22c55e' }, low: { label: 'NIEDRIG', color: '#facc15' },
+};
+const GRID_STATE = { normal: { label: 'STABIL', color: '#22c55e' }, warn: { label: 'ABWEICHUNG', color: '#facc15' }, critical: { label: 'KRITISCH', color: '#ef4444' }, unknown: { label: 'KEINE DATEN', color: '#64748b' } };
+
+/** Zeigerinstrument 49,8 … 50,2 Hz */
+const GridGauge: React.FC<{ hz: number | null; color: string }> = ({ hz, color }) => {
+    const clamp = hz === null ? 50 : Math.max(49.8, Math.min(50.2, hz));
+    const angle = ((clamp - 50) / 0.2) * 70; // ±70°
+    return (
+        <svg viewBox="0 0 120 70" className="w-full h-20">
+            <path d="M15 62 A45 45 0 0 1 105 62" fill="none" stroke="#0e3a47" strokeWidth="8" />
+            <path d="M44.6 19.7 A45 45 0 0 1 75.4 19.7" fill="none" stroke="#22c55e" strokeWidth="8" opacity="0.7" />
+            <path d="M30 28 A45 45 0 0 1 44.6 19.7 M75.4 19.7 A45 45 0 0 1 90 28" fill="none" stroke="#facc15" strokeWidth="8" opacity="0.6" />
+            <path d="M15 62 A45 45 0 0 1 30 28 M90 28 A45 45 0 0 1 105 62" fill="none" stroke="#ef4444" strokeWidth="8" opacity="0.55" />
+            <g transform={`rotate(${angle} 60 62)`}>
+                <line x1="60" y1="62" x2="60" y2="20" stroke={color} strokeWidth="2.5" style={{ filter: `drop-shadow(0 0 3px ${color})` }} />
+            </g>
+            <circle cx="60" cy="62" r="4" fill={color} />
+            <text x="12" y="70" fontSize="7" fill="#67e8f9" opacity="0.6">49,8</text>
+            <text x="54" y="12" fontSize="7" fill="#67e8f9" opacity="0.6">50,0</text>
+            <text x="96" y="70" fontSize="7" fill="#67e8f9" opacity="0.6">50,2</text>
+        </svg>
+    );
+};
+
 const iconCache = new Map<string, L.DivIcon>();
 function airIcon(a: Aircraft) {
     const st = AIR_CATS[a.cat];
@@ -144,8 +183,10 @@ const Bar: React.FC<{ value: number; max: number; color: string }> = ({ value, m
 const Spark: React.FC<{ series: number[]; color: string }> = ({ series, color }) => {
     if (series.length < 2) return null;
     const s = series.slice(-30);
-    const max = Math.max(...s, 1);
-    const pts = s.map((v, i) => `${(i / (s.length - 1)) * 100},${20 - (v / max) * 18}`).join(' ');
+    const max = Math.max(...s);
+    const min = Math.min(...s);
+    const range = max - min || 1;
+    const pts = s.map((v, i) => `${(i / (s.length - 1)) * 100},${19 - ((v - min) / range) * 18}`).join(' ');
     return (
         <svg viewBox="0 0 100 20" className="w-20 h-5 flex-shrink-0" preserveAspectRatio="none">
             <polyline points={pts} fill="none" stroke={color} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
@@ -168,6 +209,9 @@ export const LageBoardView: React.FC = () => {
     const [busy, setBusy] = React.useState(false);
     const [now, setNow] = React.useState(Date.now());
     const [airFilter, setAirFilter] = React.useState<'all' | 'watch'>('all');
+    const { data: frigate } = useFrigate(20);
+    const lastPerson = (frigate?.events || []).find(e => e.label === 'person');
+    const detLastHour = (frigate?.events || []).filter(e => e.start && Date.now() - e.start < 3600000);
 
     React.useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
 
@@ -316,6 +360,14 @@ export const LageBoardView: React.FC = () => {
                             <div key={l} className={clsx('flex-1 h-2 rounded-sm', l > (gLevel ?? -1) && 'opacity-20')} style={{ background: GUARDIAN_STYLES[l].hex, boxShadow: l === gLevel ? `0 0 10px ${GUARDIAN_STYLES[l].hex}` : undefined }} />
                         ))}
                     </div>
+                    {frigate?.enabled && (
+                        <div className="text-[11px] text-cyan-100/80 flex items-center gap-1.5">
+                            <ScanEye className="w-3.5 h-3.5 text-cyan-300" />
+                            <span>{detLastHour.length} KI-Erkennung(en) in 1 h</span>
+                            {lastPerson && <span className="text-rose-400">· Person {ago(lastPerson.start)}{lastPerson.active ? ' (aktiv)' : ''}</span>}
+                            {!lastPerson && detLastHour[0] && <span>· {LABELS_DE[detLastHour[0].label] || detLastHour[0].label} {ago(detLastHour[0].start)}</span>}
+                        </div>
+                    )}
                     <Link to="/cameras" className="hud-btn mt-auto px-3 py-2 text-xs flex items-center justify-center gap-2">
                         <Video className="w-4 h-4" /> Kameraboard öffnen
                     </Link>
@@ -374,7 +426,7 @@ export const LageBoardView: React.FC = () => {
                 </Panel>
 
                 <Panel className="col-span-12 xl:col-span-6" title="Militärluftlage Europa · ADS-B" icon={Plane}
-                    right={air ? `${air.list.length} IN DER LUFT · ${ago(air.at)}` : 'lädt …'}>
+                    right={air ? `${air.list?.length ?? 0} IN DER LUFT · ${ago(air.at)}` : 'lädt …'}>
                     <div className="relative h-[420px] rounded overflow-hidden hud-map">
                         <MapContainer center={[51, 14]} zoom={4} zoomControl={false} attributionControl={false} className="w-full h-full">
                             <TileLayer url={TILE_BASE} maxZoom={10} />
@@ -425,6 +477,114 @@ export const LageBoardView: React.FC = () => {
                         </div>
                     </div>
                 </Panel>
+            </div>
+
+            {/* Infrastruktur · Umwelt · Welt */}
+            <div className="grid grid-cols-12 gap-3">
+                <Panel className="col-span-12 xl:col-span-6" title="Weltlage · Erdbeben & Katastrophen" icon={Globe2}
+                    right={`${data?.quakes?.list?.length ?? 0} BEBEN ≥ M · ${data?.gdacs?.list?.length ?? 0} GDACS`}>
+                    <div className="relative h-[360px] rounded overflow-hidden hud-map">
+                        <MapContainer center={[25, 15]} zoom={2} minZoom={1} zoomControl={false} attributionControl={false} className="w-full h-full" worldCopyJump>
+                            <TileLayer url={TILE_BASE} maxZoom={8} />
+                            {(data?.gdacs?.list || []).map(e => (
+                                <CircleMarker key={e.id} center={[e.lat, e.lon]} radius={e.level === 'red' ? 11 : e.level === 'orange' ? 8 : 5}
+                                    pathOptions={{ color: GDACS_COLORS[e.level], fillColor: GDACS_COLORS[e.level], fillOpacity: 0.25, weight: 2, dashArray: '3 3' }}>
+                                    <Popup>
+                                        <div style={{ color: GDACS_COLORS[e.level], fontWeight: 700 }}>{e.typeLabel} · {e.level.toUpperCase()}</div>
+                                        <div>{e.name}{e.country ? ` (${e.country})` : ''}</div>
+                                        {e.severity && <div>{e.severity}</div>}
+                                        {e.from && <div>seit {stamp(e.from)}</div>}
+                                        {e.url && <a href={e.url} target="_blank" rel="noreferrer" style={{ color: '#22d3ee' }}>GDACS-Bericht ›</a>}
+                                    </Popup>
+                                </CircleMarker>
+                            ))}
+                            {(data?.quakes?.list || []).map(q => {
+                                const c = q.mag >= 7 ? '#e879f9' : q.mag >= 6 ? '#ef4444' : q.mag >= 5 ? '#f97316' : '#facc15';
+                                return (
+                                    <CircleMarker key={q.id} center={[q.lat, q.lon]} radius={Math.max(3, (q.mag - 3.5) * 3.2)}
+                                        pathOptions={{ color: c, fillColor: c, fillOpacity: 0.55, weight: q.tsunami ? 3 : 1 }}>
+                                        <Popup>
+                                            <div style={{ color: c, fontWeight: 700 }}>M {num(q.mag, 1)}{q.tsunami ? ' · TSUNAMI-HINWEIS' : ''}</div>
+                                            <div>{q.place}</div>
+                                            <div>{stamp(q.time)} · Tiefe {q.depthKm !== null ? Math.round(q.depthKm) : '–'} km</div>
+                                            {q.distanceKm !== null && <div>{q.distanceKm.toLocaleString('de-DE')} km entfernt</div>}
+                                            {q.url && <a href={q.url} target="_blank" rel="noreferrer" style={{ color: '#22d3ee' }}>USGS ›</a>}
+                                        </Popup>
+                                    </CircleMarker>
+                                );
+                            })}
+                            {data?.location && <Marker position={[data.location.lat, data.location.lon]} icon={HOME_ICON} />}
+                        </MapContainer>
+                        <div className="absolute left-2 bottom-2 z-[500] hud-panel px-2 py-1.5 text-[10px] space-y-0.5 max-w-[60%]">
+                            {(data?.quakes?.list || []).slice(0, 3).map(q => (
+                                <div key={q.id} className="truncate"><span className="font-bold text-amber-300">M{num(q.mag, 1)}</span> {q.place} <span className="text-cyan-400/60">{ago(q.time)}</span></div>
+                            ))}
+                            {(data?.gdacs?.list || []).filter(e => e.level !== 'green').slice(0, 3).map(e => (
+                                <div key={e.id} className="truncate"><span className="font-bold" style={{ color: GDACS_COLORS[e.level] }}>{e.typeLabel}</span> {e.name} {e.country}</div>
+                            ))}
+                            {!data?.quakes?.list?.length && !data?.gdacs?.list?.length && <div className="text-cyan-200/50">{data?.quakes?.error || data?.gdacs?.error || 'keine Daten'}</div>}
+                        </div>
+                    </div>
+                </Panel>
+
+                <div className="col-span-12 xl:col-span-6 grid grid-cols-2 gap-3">
+                    <Panel title="Stromnetz · Frequenz" icon={Zap} right={data?.grid?.at ? ago(data.grid.at) : ''}>
+                        {(() => {
+                            const g = data?.grid;
+                            const st = GRID_STATE[g?.state || 'unknown'];
+                            return (
+                                <div className="flex flex-col items-center">
+                                    <GridGauge hz={g?.hz ?? null} color={st.color} />
+                                    <div className="text-3xl font-black hud-glow tabular-nums" style={{ color: st.color }}>
+                                        {g?.hz !== undefined ? num(g.hz, 3) : '––,–––'}<span className="text-sm ml-1">Hz</span>
+                                    </div>
+                                    <div className={clsx('text-[11px] font-bold tracking-widest', g?.state === 'critical' && 'hud-blink')} style={{ color: st.color }}>{st.label}</div>
+                                    {g?.history && g.history.length > 2 && <Spark series={g.history.map(h => h[1])} color={st.color} />}
+                                    {g?.error && <div className="text-[10px] text-amber-300 mt-1 text-center">{g.error}</div>}
+                                </div>
+                            );
+                        })()}
+                    </Panel>
+
+                    <Panel title="Cyberlage · CERT-Bund" icon={Bug} right={data?.cyber?.at ? ago(data.cyber.at) : ''}>
+                        {data?.cyber?.top ? (
+                            <>
+                                <div className="grid grid-cols-3 gap-1 text-center mb-2">
+                                    <div><div className="text-2xl font-black hud-glow" style={{ color: SEV_COLORS.kritisch }}>{data.cyber.kritisch ?? 0}</div><div className="text-[9px] text-cyan-300/70">KRITISCH 24H</div></div>
+                                    <div><div className="text-2xl font-black hud-glow" style={{ color: SEV_COLORS.hoch }}>{data.cyber.hoch ?? 0}</div><div className="text-[9px] text-cyan-300/70">HOCH 24H</div></div>
+                                    <div><div className="text-2xl font-black text-cyan-200">{data.cyber.last24h ?? 0}</div><div className="text-[9px] text-cyan-300/70">GESAMT 24H</div></div>
+                                </div>
+                                <div className="space-y-1 overflow-y-auto max-h-[150px]">
+                                    {data.cyber.top.slice(0, 6).map((c, i) => (
+                                        <a key={i} href={c.url || undefined} target="_blank" rel="noreferrer" className="flex gap-1.5 text-[10px] leading-tight hover:text-cyan-200">
+                                            <span className="w-12 flex-shrink-0 font-bold uppercase" style={{ color: SEV_COLORS[c.severity || ''] || '#94a3b8' }}>{c.severity || '–'}</span>
+                                            <span className="text-cyan-50/90 line-clamp-2">{c.title}</span>
+                                        </a>
+                                    ))}
+                                </div>
+                            </>
+                        ) : <div className="text-xs text-cyan-200/50">{data?.cyber?.error || 'lädt …'}</div>}
+                    </Panel>
+
+                    <Panel className="col-span-2" title="Pegelstände · PEGELONLINE" icon={Waves}
+                        right={data?.pegel?.stations ? `${data.pegel.stations.filter(p => p.state === 'high').length} ÜBER MHW` : ''}>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-1">
+                            {(data?.pegel?.stations || []).slice(0, 10).map(p => {
+                                const st = PEGEL_STATE[p.state] || { label: p.state.toUpperCase(), color: '#64748b' };
+                                const Trend = p.trend === 1 ? ArrowUp : p.trend === -1 ? ArrowDown : ArrowRight;
+                                return (
+                                    <div key={p.id} className="flex items-center gap-2 text-[11px]">
+                                        <span className="flex-1 min-w-0 truncate"><span className="text-cyan-100">{p.name}</span> <span className="text-cyan-400/60">{p.water}{p.distanceKm !== null ? ` · ${p.distanceKm} km` : ''}</span></span>
+                                        <span className="tabular-nums font-bold text-cyan-50">{p.value.toLocaleString('de-DE')} {p.unit}</span>
+                                        <Trend className="w-3 h-3" style={{ color: p.trend === 1 ? '#f97316' : '#67e8f9' }} />
+                                        <span className="w-14 text-right text-[9px] font-bold" style={{ color: p.hsw ? '#ef4444' : st.color }}>{p.hsw ? 'HSW' : st.label}</span>
+                                    </div>
+                                );
+                            })}
+                            {!data?.pegel?.stations?.length && <div className="text-xs text-cyan-200/50">{data?.pegel?.error || 'keine Pegel im Umkreis'}</div>}
+                        </div>
+                    </Panel>
+                </div>
             </div>
 
             {/* Indikatoren · Nachrichten · Warnungen */}

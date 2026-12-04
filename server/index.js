@@ -26,6 +26,7 @@ import * as printer from './printer.js';
 import * as lage from './lageService.js';
 import * as guardian from './guardian.js';
 import * as cameraBoard from './cameras.js';
+import * as frigate from './frigate.js';
 import { Readable } from 'stream';
 
 const app = express();
@@ -2465,6 +2466,26 @@ app.get('/api/cameras/stream/:entityId', async (req, res) => {
     }
 });
 
+// Frigate: letzte KI-Erkennungen (nur lesend)
+app.get('/api/frigate/events', async (req, res) => {
+    try {
+        res.json(await frigate.getEvents({ camera: req.query.camera, label: req.query.label, limit: req.query.limit }));
+    } catch (e) {
+        res.status(e.status || 502).json({ enabled: true, events: [], error: e.message });
+    }
+});
+app.get('/api/frigate/events/:id/thumbnail.jpg', (req, res) => frigate.pipeMedia(req.params.id, 'thumbnail', req, res));
+app.get('/api/frigate/events/:id/snapshot.jpg', (req, res) => frigate.pipeMedia(req.params.id, 'snapshot', req, res));
+app.get('/api/frigate/events/:id/clip.mp4', (req, res) => frigate.pipeMedia(req.params.id, 'clip', req, res));
+app.post('/api/frigate/check', async (req, res) => {
+    try {
+        frigate.resetCache();
+        res.json({ success: true, version: await frigate.checkConnection() });
+    } catch (e) {
+        res.status(502).json({ success: false, error: e.message });
+    }
+});
+
 app.post('/api/cameras/action', async (req, res) => {
     try {
         res.json(await cameraBoard.runAction(req.body || {}, appConfig.adminPin || '1234'));
@@ -2747,6 +2768,7 @@ app.listen(PORT, '0.0.0.0', () => { // Bind to 0.0.0.0 for external access
         getConfig: () => appConfig,
         broadcast: broadcastEvent,
     });
+    frigate.initFrigate({ getConfig: () => appConfig });
     cameraBoard.initCameraBoard({
         getConfig: () => appConfig,
         getGuardian: () => guardian.getSnapshot(),
