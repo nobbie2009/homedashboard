@@ -38,9 +38,14 @@ const TaschengeldView: React.FC = () => {
         }
     }, [lastActivity]);
 
-    useEffect(() => () => {
-        try { detachRef.current?.(); } catch { /* iframe schon weg */ }
-        logout();
+    // Abmelden beim Verlassen der Seite und beim Neuladen/Schließen (Kiosk-Neustart, Reload-Knopf).
+    useEffect(() => {
+        window.addEventListener('pagehide', logout);
+        return () => {
+            window.removeEventListener('pagehide', logout);
+            try { detachRef.current?.(); } catch { /* iframe schon weg */ }
+            logout();
+        };
     }, []);
 
     return (

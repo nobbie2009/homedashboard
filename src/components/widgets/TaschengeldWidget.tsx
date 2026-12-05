@@ -47,6 +47,9 @@ export const TaschengeldWidget: React.FC = () => {
         >
             <h3 className="text-lg font-semibold text-slate-600 dark:text-slate-300 mb-1 uppercase tracking-wide truncate">Taschengeld</h3>
             <div className="flex-1 flex flex-col justify-around gap-1.5 min-h-0">{body}</div>
+            {error && kinder && (
+                <p className="text-[11px] text-amber-500 truncate" title={error}>⚠ Nicht aktuell – Taschengeld nicht erreichbar</p>
+            )}
         </Link>
     );
 };
