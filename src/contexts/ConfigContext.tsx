@@ -43,61 +43,6 @@ export interface RotationSettings {
     lastRotation?: number; // timestamp
 }
 
-export interface BathroomItem {
-    id: string;
-    label: string;
-    icon: string;
-    assignedTo: string;
-    timeSlot: 'morning' | 'evening' | 'both';
-    linkedChoreId?: string;
-}
-
-export interface BathroomSchedule {
-    morningStart: string;
-    morningEnd: string;
-    eveningStart: string;
-    eveningEnd: string;
-}
-
-export interface BathroomConfig {
-    items: BathroomItem[];
-    schedule: BathroomSchedule;
-}
-
-export interface HouseholdMember {
-    id: string;
-    name: string;
-    color: string;
-    photo?: string;
-}
-
-export type IntervalUnit = 'days' | 'weeks' | 'months';
-export type RecurrenceMode = 'relative' | 'absolute';
-
-export interface HouseholdRecurrence {
-    mode: RecurrenceMode;
-    intervalValue: number;
-    intervalUnit: IntervalUnit;
-    startDate?: string;
-}
-
-export interface HouseholdTask {
-    id: string;
-    label: string;
-    icon: string;
-    description?: string;
-    assignedTo?: string;
-    recurrence: HouseholdRecurrence;
-    nextDueAt: number;
-    lastCompletedAt?: number;
-    lastCompletedBy?: string;
-}
-
-export interface HouseholdConfig {
-    members: HouseholdMember[];
-    tasks: HouseholdTask[];
-}
-
 export interface CatCareConfig {
     enabled: boolean;
     feedingTimes: string[];      // ["07:00", "18:00"]
@@ -130,13 +75,6 @@ export interface AppConfig {
         calendarSettings?: Record<string, CalendarSettings>;
         pollInterval?: number; // Milliseconds
     };
-    spotify?: {
-        clientId?: string;
-        clientSecret?: string;
-        redirectUri?: string;
-        defaultDeviceId?: string;
-        defaultDeviceName?: string;
-    };
     notionKey?: string;
     notionDatabaseId?: string;
     notionRefreshInterval?: number; // Minutes
@@ -145,8 +83,6 @@ export interface AppConfig {
         tasks: Chore[];
         settings: RotationSettings;
     };
-    bathroom?: BathroomConfig;
-    household?: HouseholdConfig;
     santaRouteEnabled?: boolean;
     santaRouteAddress?: string;
     flights?: {
@@ -365,16 +301,6 @@ const defaultConfig: AppConfig = {
         tasks: [],
         settings: { interval: 'weekly' }
     },
-    bathroom: {
-        items: [],
-        schedule: {
-            morningStart: '06:00',
-            morningEnd: '10:00',
-            eveningStart: '18:00',
-            eveningEnd: '22:00'
-        }
-    },
-    household: { members: [], tasks: [] },
     santaRouteEnabled: false,
     santaRouteAddress: '',
     flights: {
@@ -467,19 +393,6 @@ export function ConfigProvider({ children }: { children: React.ReactNode }) {
                             kids: data.chores?.kids || prev.chores?.kids || [],
                             tasks: data.chores?.tasks || prev.chores?.tasks || [],
                             settings: { ...prev.chores?.settings, ...(data.chores?.settings || {}) }
-                        },
-                        bathroom: {
-                            items: data.bathroom?.items || prev.bathroom?.items || [],
-                            schedule: {
-                                morningStart: data.bathroom?.schedule?.morningStart || prev.bathroom?.schedule?.morningStart || '06:00',
-                                morningEnd:   data.bathroom?.schedule?.morningEnd   || prev.bathroom?.schedule?.morningEnd   || '10:00',
-                                eveningStart: data.bathroom?.schedule?.eveningStart || prev.bathroom?.schedule?.eveningStart || '18:00',
-                                eveningEnd:   data.bathroom?.schedule?.eveningEnd   || prev.bathroom?.schedule?.eveningEnd   || '22:00'
-                            }
-                        },
-                        household: {
-                            members: data.household?.members || prev.household?.members || [],
-                            tasks: data.household?.tasks || prev.household?.tasks || []
                         },
                         screensaver: {
                             enabled: data.screensaver?.enabled ?? prev.screensaver?.enabled ?? false,

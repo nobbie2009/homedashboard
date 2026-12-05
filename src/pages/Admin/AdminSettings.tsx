@@ -2,16 +2,60 @@ import React, { useState, useEffect } from 'react';
 import { useKiosk } from '../../contexts/KioskContext';
 import { useConfig, CalendarScope, CalendarSettings } from '../../contexts/ConfigContext';
 import { useSecurity } from '../../contexts/SecurityContext';
-import { Lock, Save, Calendar as CalendarIcon, CheckCircle, Upload, Download, Smartphone, Trash2, Shield, ShieldAlert, ClipboardCheck, Plus, Cake, RefreshCw, Server, GitBranch, Database, Keyboard, Trophy, Star, Image, Cat, StickyNote, X, Droplets, Wrench, Music, PiggyBank } from 'lucide-react';
+import { Lock, Save, Calendar as CalendarIcon, CheckCircle, Upload, Download, Trash2, Shield, ShieldAlert, ClipboardCheck, Plus, Cake, RefreshCw, Server, GitBranch, Database, Keyboard, Trophy, Star, Image, Cat, StickyNote, X, PiggyBank, Eye, Users, KeyRound, Home as HomeIcon, Video, Plane, Printer } from 'lucide-react';
 import { IconMap, ChoreIcon } from '../../components/ChoreIcon';
-import BathroomAdmin from './BathroomAdmin';
-import HouseholdAdmin from './HouseholdAdmin';
 import PrinterAdmin from './PrinterAdmin';
 import LageAdmin from './LageAdmin';
 import TaschengeldAdmin from './TaschengeldAdmin';
 // import clsx from 'clsx';
 
 import { getApiUrl } from '../../utils/api';
+
+const TABS = [
+    { id: 'ansicht', label: 'Ansicht', icon: Eye },
+    { id: 'bildschirmschoner', label: 'Bildschirmschoner', icon: Image },
+    { id: 'kalender', label: 'Kalender', icon: CalendarIcon },
+    { id: 'familie', label: 'Familie', icon: Users },
+    { id: 'lage', label: 'Lage & Sicherheit', icon: ShieldAlert },
+    { id: 'dienste', label: 'Dienste & Zugänge', icon: KeyRound },
+    { id: 'system', label: 'System', icon: Server },
+];
+
+const FAMILY_SUBTABS = [
+    { id: 'aufgaben', label: 'Kinder & Aufgaben', icon: ClipboardCheck },
+    { id: 'sterne', label: 'Sterne & Belohnung', icon: Trophy },
+    { id: 'taschengeld', label: 'Taschengeld', icon: PiggyBank },
+    { id: 'katze', label: 'Katze & Notiz', icon: Cat },
+];
+
+const SERVICE_SUBTABS = [
+    { id: 'ha', label: 'Home Assistant', icon: HomeIcon },
+    { id: 'kameras', label: 'Kamera & Türklingel', icon: Video },
+    { id: 'flugradar', label: 'Flugradar', icon: Plane },
+    { id: 'drucker', label: 'Drucker', icon: Printer },
+    { id: 'notion', label: 'Notion', icon: Database },
+];
+
+type SubTab = { id: string; label: string; icon: React.FC<{ className?: string }> };
+
+/** Zweite Navigationsebene innerhalb eines Reiters. */
+const SubTabs: React.FC<{ items: SubTab[]; active: string; onChange: (id: string) => void }> = ({ items, active, onChange }) => (
+    <div className="flex flex-wrap gap-2">
+        {items.map(item => (
+            <button
+                key={item.id}
+                onClick={() => onChange(item.id)}
+                className={`flex items-center gap-2 px-3 py-2 rounded-full text-sm font-semibold border transition ${active === item.id
+                    ? 'bg-blue-600/10 border-blue-500 text-blue-600 dark:text-blue-400'
+                    : 'border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-slate-400 dark:hover:border-slate-500'
+                    }`}
+            >
+                <item.icon className="w-4 h-4" />
+                <span>{item.label}</span>
+            </button>
+        ))}
+    </div>
+);
 
 const DeviceList = () => {
     const { deviceId } = useSecurity();
@@ -94,9 +138,18 @@ const AdminSettings: React.FC = () => {
     const [error, setError] = useState('');
     const [remoteCalendars, setRemoteCalendars] = useState<any[]>([]);
     const [isGoogleAuth, setIsGoogleAuth] = useState(false);
-    const [isSpotifyAuth, setIsSpotifyAuth] = useState(false);
-    const [spotifyDevices, setSpotifyDevices] = useState<any[]>([]);
-    const [activeTab, setActiveTab] = useState('kalender');
+    // Zuletzt geöffneten Reiter merken, damit man nach einem Neuladen
+    // (z. B. Google-Anmeldung) wieder dort landet.
+    const [activeTab, setActiveTabState] = useState<string>(() => {
+        const saved = localStorage.getItem('admin.tab');
+        return TABS.some(t => t.id === saved) ? saved! : 'ansicht';
+    });
+    const setActiveTab = (id: string) => {
+        setActiveTabState(id);
+        localStorage.setItem('admin.tab', id);
+    };
+    const [familySub, setFamilySub] = useState('aufgaben');
+    const [serviceSub, setServiceSub] = useState('ha');
     const [newTaskIcon, setNewTaskIcon] = useState('clean');
     const [newTaskDifficulty, setNewTaskDifficulty] = useState<1 | 2 | 3>(1);
     const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
@@ -132,23 +185,6 @@ const AdminSettings: React.FC = () => {
         }
     };
 
-    const tabs = [
-        { id: 'kalender', label: 'Kalender', icon: CalendarIcon },
-        { id: 'spotify', label: 'Spotify', icon: Music },
-        { id: 'aufgaben', label: 'Aufgaben', icon: ClipboardCheck },
-        { id: 'belohnungen', label: 'Belohnungen', icon: Trophy },
-        { id: 'bad', label: 'Bad', icon: Droplets },
-        { id: 'haushalt', label: 'Haushalt', icon: Wrench },
-        { id: 'katze', label: 'Katze & Notiz', icon: Cat },
-        { id: 'lage', label: 'Lage-Index', icon: ShieldAlert },
-        { id: 'taschengeld', label: 'Taschengeld', icon: PiggyBank },
-        { id: 'zugangsdaten', label: 'Zugangsdaten', icon: Lock },
-        { id: 'ansicht', label: 'Ansicht', icon: CheckCircle }, // Reusing CheckCircle as generic icon for View
-        { id: 'extern', label: 'Externe Daten', icon: Upload }, // Reusing Upload/Download/Server equivalent
-        { id: 'backup', label: 'Datensicherung', icon: Save },
-        { id: 'wartung', label: 'Wartung', icon: Server },
-        { id: 'geraete', label: 'Sicherheit', icon: Smartphone },
-    ];
 
     // Use env var or default to localhost
     const API_URL = getApiUrl();
@@ -158,10 +194,7 @@ const AdminSettings: React.FC = () => {
         const params = new URLSearchParams(window.location.search);
         if (params.get('googleAuth') === 'success') {
             setIsGoogleAuth(true);
-            window.history.replaceState({}, '', window.location.pathname);
-        }
-        if (params.get('spotifyAuth') === 'success') {
-            setIsSpotifyAuth(true);
+            setActiveTab('kalender');
             window.history.replaceState({}, '', window.location.pathname);
         }
 
@@ -181,20 +214,6 @@ const AdminSettings: React.FC = () => {
             })
             .catch(() => setIsGoogleAuth(false));
 
-        fetch(`${API_URL}/api/spotify/devices`, {
-            headers: { 'x-device-id': deviceId }
-        })
-            .then(res => {
-                if (res.ok) {
-                    setIsSpotifyAuth(true);
-                    return res.json();
-                }
-                throw new Error("Not authenticated");
-            })
-            .then(data => {
-                if (data?.devices) setSpotifyDevices(data.devices);
-            })
-            .catch(() => setIsSpotifyAuth(false));
     }, [deviceId]);
 
     const handleUnlock = () => {
@@ -358,7 +377,7 @@ const AdminSettings: React.FC = () => {
 
             {/* Tabs Navigation */}
             <div className="flex flex-wrap gap-2 bg-slate-200/50 dark:bg-slate-800/50 p-1 rounded-xl mb-6">
-                {tabs.map(tab => (
+                {TABS.map(tab => (
                     <button
                         key={tab.id}
                         onClick={() => setActiveTab(tab.id)}
@@ -374,6 +393,388 @@ const AdminSettings: React.FC = () => {
             </div>
 
             <div className="space-y-8 overflow-y-auto custom-scrollbar pr-2 pb-20">
+
+                {/* 1. ANSICHT */}
+                {activeTab === 'ansicht' && (
+                    <div className="space-y-8">
+                        <section>
+                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-2">Dashboard-Kacheln</h3>
+                            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-2xl mb-4">
+                                Weniger Kacheln in der unteren Reihe = mehr Platz für die übrigen.
+                                Abgeschaltete Kacheln bleiben über die Navigation erreichbar.
+                            </p>
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-3 max-w-2xl">
+                                {[
+                                    { id: 'camera', label: 'Kamera' },
+                                    { id: 'countdown', label: 'Nächstes Event' },
+                                    { id: 'moon', label: 'Mondphase' },
+                                    { id: 'chores', label: 'Aufgaben' },
+                                    { id: 'taschengeld', label: 'Taschengeld' },
+                                    { id: 'sonos', label: 'Sonos' },
+                                ].map(widget => {
+                                    const widgets = config.dashboard?.widgets || {};
+                                    const checked = (widgets as Record<string, boolean | undefined>)[widget.id] !== false;
+                                    return (
+                                        <label
+                                            key={widget.id}
+                                            className="flex items-center space-x-3 bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg px-4 py-3 cursor-pointer"
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={checked}
+                                                onChange={(e) => updateConfig({
+                                                    dashboard: {
+                                                        ...config.dashboard,
+                                                        widgets: { ...widgets, [widget.id]: e.target.checked }
+                                                    }
+                                                })}
+                                                className="w-5 h-5 rounded border-slate-600 text-blue-600 focus:ring-blue-500 focus:ring-offset-slate-900"
+                                            />
+                                            <span>{widget.label}</span>
+                                        </label>
+                                    );
+                                })}
+                                <label className="flex items-center space-x-3 bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg px-4 py-3 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={config.flights?.showOnDashboard !== false}
+                                        onChange={(e) => updateConfig({ flights: { ...config.flights, showOnDashboard: e.target.checked } })}
+                                        className="w-5 h-5 rounded border-slate-600 text-blue-600 focus:ring-blue-500 focus:ring-offset-slate-900"
+                                    />
+                                    <span>Flugradar</span>
+                                </label>
+                            </div>
+                        </section>
+
+                        <section>
+                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Anzeigeoptionen</h3>
+                            <div className="space-y-4">
+                                <label className="flex items-center space-x-3">
+                                    <input
+                                        type="checkbox"
+                                        checked={config.showSeconds}
+                                        onChange={(e) => updateConfig({ showSeconds: e.target.checked })}
+                                        className="w-5 h-5 rounded border-slate-600 text-blue-600 focus:ring-blue-500 focus:ring-offset-slate-900"
+                                    />
+                                    <span>Sekundenzeiger anzeigen</span>
+                                </label>
+                            </div>
+                        </section>
+
+                        {/* Design / Theme Section */}
+                        <section>
+                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4 flex items-center gap-2">
+                                Design
+                            </h3>
+                            <div className="widget-card bg-white/40 dark:bg-slate-900/40 rounded-xl border border-slate-300/50 dark:border-slate-700/50 p-5 space-y-4">
+                                <div>
+                                    <label className="block text-sm font-bold text-slate-600 dark:text-slate-400 mb-2">Designstil</label>
+                                    <div className="grid grid-cols-3 gap-3">
+                                        {([
+                                            { id: 'classic', name: 'Klassisch', desc: 'Klares Standard-Design', preview: 'bg-slate-100 dark:bg-slate-950', card: 'bg-white dark:bg-slate-800 rounded-md border border-slate-200 dark:border-slate-700' },
+                                            { id: 'glass', name: 'Glas', desc: 'Transparente Karten mit Blur-Effekt', preview: 'bg-gradient-to-br from-blue-200 via-indigo-200 to-pink-200 dark:from-slate-900 dark:via-indigo-950 dark:to-sky-950', card: 'bg-white/40 dark:bg-slate-900/50 backdrop-blur rounded-lg border border-white/50 dark:border-white/10' },
+                                            { id: 'family', name: 'Familie', desc: 'Warm, rund & familienfreundlich', preview: 'bg-[#faf5ec] dark:bg-[#1c1917]', card: 'bg-white dark:bg-[#292524] rounded-xl border border-[#f0e7d8] dark:border-[#44403c] shadow-md' },
+                                        ] as const).map(d => (
+                                            <button
+                                                key={d.id}
+                                                onClick={() => updateConfig({ design: d.id })}
+                                                className={`text-left rounded-xl overflow-hidden border-2 transition ${
+                                                    (config.design || 'classic') === d.id
+                                                        ? 'border-blue-500 ring-2 ring-blue-500/30'
+                                                        : 'border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500'
+                                                }`}
+                                            >
+                                                <div className={`h-16 p-2 flex gap-1.5 ${d.preview}`}>
+                                                    <div className={`flex-1 ${d.card}`} />
+                                                    <div className={`flex-1 ${d.card}`} />
+                                                </div>
+                                                <div className="px-3 py-2 bg-white dark:bg-slate-900">
+                                                    <div className="text-sm font-bold text-slate-800 dark:text-slate-100">{d.name}</div>
+                                                    <div className="text-xs text-slate-500 dark:text-slate-400">{d.desc}</div>
+                                                </div>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-bold text-slate-600 dark:text-slate-400 mb-2">Farbmodus</label>
+                                    <div className="flex gap-2">
+                                        {(['dark', 'light', 'auto'] as const).map(mode => (
+                                            <button
+                                                key={mode}
+                                                onClick={() => updateConfig({ theme: mode })}
+                                                className={`flex-1 py-2.5 rounded-lg font-bold text-sm transition ${
+                                                    config.theme === mode
+                                                        ? 'bg-blue-600 text-white shadow-lg'
+                                                        : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600'
+                                                }`}
+                                            >
+                                                {mode === 'dark' ? 'Dunkel' : mode === 'light' ? 'Hell' : 'Automatisch'}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {config.theme === 'auto' && (
+                                    <div className="bg-slate-100 dark:bg-slate-800/60 rounded-lg p-4 border border-slate-300 dark:border-slate-700 space-y-3">
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            Im Auto-Modus wechselt das Design nach Uhrzeit zwischen Hell und Dunkel.
+                                        </p>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Dunkel ab</label>
+                                                <input
+                                                    type="time"
+                                                    value={config.themeSchedule?.darkStart || '20:00'}
+                                                    onChange={(e) => updateConfig({
+                                                        themeSchedule: {
+                                                            ...config.themeSchedule || { darkStart: '20:00', darkEnd: '07:00' },
+                                                            darkStart: e.target.value
+                                                        }
+                                                    })}
+                                                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Hell ab</label>
+                                                <input
+                                                    type="time"
+                                                    value={config.themeSchedule?.darkEnd || '07:00'}
+                                                    onChange={(e) => updateConfig({
+                                                        themeSchedule: {
+                                                            ...config.themeSchedule || { darkStart: '20:00', darkEnd: '07:00' },
+                                                            darkEnd: e.target.value
+                                                        }
+                                                    })}
+                                                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </section>
+
+                        <section>
+                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Wetter Standort</h3>
+                            <input
+                                type="text"
+                                value={config.weatherLocation}
+                                onChange={(e) => updateConfig({ weatherLocation: e.target.value })}
+                                className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full max-w-md focus:outline-none focus:border-blue-500"
+                            />
+                        </section>
+
+                        <section>
+                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Wetter Warnungen (DWD)</h3>
+                            <div className="widget-card bg-white/40 dark:bg-slate-900/40 rounded-lg border border-slate-300/50 dark:border-slate-700/50 p-4">
+                                <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
+                                    Wählen Sie aus, welche Warnmeldungen <strong>ignoriert</strong> werden sollen. Aktive Buttons bedeuten, dass diese Warnung <strong>nicht</strong> angezeigt wird.
+                                </p>
+                                <div className="flex flex-wrap gap-2">
+                                    {[
+                                        { id: 'frost', label: 'Frost' },
+                                        { id: 'ice', label: 'Glätte / Eis' },
+                                        { id: 'fog', label: 'Nebel' },
+                                        { id: 'wind', label: 'Wind / Sturm' },
+                                        { id: 'rain', label: 'Regen' },
+                                        { id: 'snow', label: 'Schnee' },
+                                        { id: 'thunderstorm', label: 'Gewitter' },
+                                        { id: 'heat', label: 'Hitze' },
+                                        { id: 'uv', label: 'UV-Strahlung' },
+                                    ].map(type => {
+                                        const isExcluded = (config.weatherAlertExclusions || []).includes(type.id);
+                                        return (
+                                            <button
+                                                key={type.id}
+                                                onClick={() => {
+                                                    const current = config.weatherAlertExclusions || [];
+                                                    const newExclusions = current.includes(type.id)
+                                                        ? current.filter(id => id !== type.id)
+                                                        : [...current, type.id];
+                                                    updateConfig({ weatherAlertExclusions: newExclusions });
+                                                }}
+                                                className={`px-3 py-1.5 rounded-lg text-sm font-bold transition flex items-center gap-2 ${isExcluded
+                                                    ? 'bg-red-500/20 text-red-400 border border-red-500/50'
+                                                    : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500'
+                                                    }`}
+                                            >
+                                                {isExcluded ? <ShieldAlert className="w-4 h-4" /> : <Shield className="w-4 h-4 text-slate-600" />}
+                                                {type.label}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        </section>
+
+                        <section>
+                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Weihnachtsmannroute</h3>
+                            <div className="space-y-4">
+                                <label className="flex items-center space-x-3">
+                                    <input
+                                        type="checkbox"
+                                        checked={config.santaRouteEnabled}
+                                        onChange={(e) => updateConfig({ santaRouteEnabled: e.target.checked })}
+                                        className="w-5 h-5 rounded border-slate-600 text-blue-600 focus:ring-blue-500 focus:ring-offset-slate-900"
+                                    />
+                                    <span>Aktiviere Weihnachtsmannroute</span>
+                                </label>
+
+                                {config.santaRouteEnabled && (
+                                    <div className="pl-8">
+                                        <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">
+                                            Tracker Adresse (Fallback: noradsanta.org)
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={config.santaRouteAddress || ''}
+                                            onChange={(e) => updateConfig({ santaRouteAddress: e.target.value })}
+                                            placeholder="https://www.noradsanta.org/en/map"
+                                            className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full max-w-md focus:outline-none focus:border-blue-500"
+                                        />
+                                    </div>
+                                )}
+                            </div>
+                        </section>
+                    </div>
+                )}
+
+                {/* 2. BILDSCHIRMSCHONER */}
+                {activeTab === 'bildschirmschoner' && (
+                    <div className="space-y-8">
+                        <section className="widget-card bg-white/40 dark:bg-slate-900/40 rounded-lg border border-slate-300/50 dark:border-slate-700/50 p-4">
+                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Bildschirmschoner (Nachtmodus)</h3>
+                            <div className="space-y-4">
+                                <label className="flex items-center space-x-3">
+                                    <input
+                                        type="checkbox"
+                                        checked={config.screensaver?.enabled}
+                                        onChange={(e) => updateConfig({ screensaver: { ...(config.screensaver || { start: '22:00', end: '06:00' }), enabled: e.target.checked } as any })}
+                                        className="w-5 h-5 rounded border-slate-600 text-blue-600 focus:ring-blue-500 focus:ring-offset-slate-900"
+                                    />
+                                    <span>Aktivieren (3 Min. Inaktivität)</span>
+                                </label>
+
+                                {config.screensaver?.enabled && (
+                                    <div className="grid grid-cols-2 gap-4 pl-8">
+                                        <div>
+                                            <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Startzeit</label>
+                                            <input
+                                                type="time"
+                                                value={config.screensaver.start}
+                                                onChange={(e) => updateConfig({ screensaver: { ...config.screensaver!, start: e.target.value } })}
+                                                className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 w-full"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Endzeit</label>
+                                            <input
+                                                type="time"
+                                                value={config.screensaver.end}
+                                                onChange={(e) => updateConfig({ screensaver: { ...config.screensaver!, end: e.target.value } })}
+                                                className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 w-full"
+                                            />
+                                        </div>
+                                        <p className="col-span-2 text-xs text-slate-400 dark:text-slate-500">
+                                            Der Bildschirmschoner wird nur in diesem Zeitraum bei Inaktivität aktiviert.
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                        </section>
+
+                        <section className="widget-card bg-white/40 dark:bg-slate-900/40 rounded-lg border border-slate-300/50 dark:border-slate-700/50 p-4">
+                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Bildschirmschoner (Tagsüber – iCloud Album)</h3>
+                            <div className="space-y-4">
+                                <label className="flex items-center space-x-3">
+                                    <input
+                                        type="checkbox"
+                                        checked={!!config.screensaver?.photoEnabled}
+                                        onChange={(e) => updateConfig({
+                                            screensaver: {
+                                                ...(config.screensaver || { enabled: false, start: '22:00', end: '06:00' }),
+                                                photoEnabled: e.target.checked
+                                            } as any
+                                        })}
+                                        className="w-5 h-5 rounded border-slate-600 text-blue-600 focus:ring-blue-500 focus:ring-offset-slate-900"
+                                    />
+                                    <span>Foto-Diashow außerhalb des Nacht-Zeitraums aktivieren</span>
+                                </label>
+
+                                {config.screensaver?.photoEnabled && (
+                                    <div className="grid grid-cols-2 gap-4 pl-8">
+                                        <div className="col-span-2">
+                                            <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">
+                                                iCloud Freigabe-Link
+                                            </label>
+                                            <input
+                                                type="text"
+                                                placeholder="https://www.icloud.com/sharedalbum/#... oder https://share.icloud.com/photos/..."
+                                                value={config.screensaver?.photoAlbumUrl || ''}
+                                                onChange={(e) => updateConfig({
+                                                    screensaver: { ...config.screensaver!, photoAlbumUrl: e.target.value }
+                                                })}
+                                                className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 w-full"
+                                            />
+                                            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                                                Ein in der Fotos-App geteiltes Album mit aktivierter „Öffentliche Website“. Akzeptiert werden <code>https://www.icloud.com/sharedalbum/#…</code> und <code>https://share.icloud.com/photos/…</code>.
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Inaktivität (Minuten)</label>
+                                            <input
+                                                type="number"
+                                                min={1}
+                                                max={120}
+                                                value={config.screensaver?.photoIdleMinutes ?? 5}
+                                                onChange={(e) => updateConfig({
+                                                    screensaver: { ...config.screensaver!, photoIdleMinutes: Math.max(1, parseInt(e.target.value || '5', 10)) }
+                                                })}
+                                                className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 w-full"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Bildwechsel (Sekunden)</label>
+                                            <input
+                                                type="number"
+                                                min={3}
+                                                max={300}
+                                                value={config.screensaver?.photoIntervalSeconds ?? 10}
+                                                onChange={(e) => updateConfig({
+                                                    screensaver: { ...config.screensaver!, photoIntervalSeconds: Math.max(3, parseInt(e.target.value || '10', 10)) }
+                                                })}
+                                                className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 w-full"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Übergangseffekt</label>
+                                            <select
+                                                value={config.screensaver?.photoTransition ?? 'random'}
+                                                onChange={(e) => updateConfig({
+                                                    screensaver: { ...config.screensaver!, photoTransition: e.target.value as any }
+                                                })}
+                                                className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 w-full"
+                                            >
+                                                <option value="random">Zufall</option>
+                                                <option value="crossfade">Überblenden</option>
+                                                <option value="slide">Hereingleiten</option>
+                                                <option value="push">Schieben</option>
+                                                <option value="zoom">Zoom</option>
+                                                <option value="flip">3D-Kippen</option>
+                                                <option value="blur">Weichzeichner</option>
+                                            </select>
+                                        </div>
+                                        <p className="col-span-2 text-xs text-slate-400 dark:text-slate-500">
+                                            Die Diashow startet außerhalb des Nacht-Zeitraums nach der oben angegebenen Inaktivität. Im Nacht-Zeitraum wird stattdessen der schwarze Uhr-Bildschirmschoner verwendet.
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                        </section>
+                    </div>
+                )}
 
                 {/* 1. KALENDER TAB */}
                 {activeTab === 'kalender' && (
@@ -555,895 +956,14 @@ const AdminSettings: React.FC = () => {
                     </section>
                 )}
 
-                {/* SPOTIFY TAB */}
-                {activeTab === 'spotify' && (
-                    <section className="bg-slate-200/30 dark:bg-slate-800/30 p-6 rounded-xl border border-slate-300 dark:border-slate-700">
-                        <div className="flex justify-between items-start mb-4">
-                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-2">
-                                <Music className="w-5 h-5" />
-                                Spotify
-                            </h3>
-                            {isSpotifyAuth ? (
-                                <span className="flex items-center gap-1 text-green-400 text-sm font-medium bg-green-400/10 px-3 py-1 rounded-full">
-                                    <CheckCircle className="w-4 h-4 ml-1" />
-                                    Verbunden
-                                </span>
-                            ) : config.spotify?.clientId && config.spotify?.clientSecret ? (
-                                <a
-                                    href={`${API_URL}/auth/spotify`}
-                                    className="bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-green-500 transition"
-                                >
-                                    Mit Spotify verbinden
-                                </a>
-                            ) : (
-                                <span className="text-xs text-slate-400 dark:text-slate-500 italic">
-                                    Credentials eingeben um zu verbinden
-                                </span>
-                            )}
-                        </div>
-
-                        <div className="mt-4 space-y-4">
-                            <div>
-                                <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
-                                    Client ID
-                                </label>
-                                <input
-                                    type="text"
-                                    value={config.spotify?.clientId || ''}
-                                    onChange={(e) => updateConfig({ spotify: { ...config.spotify, clientId: e.target.value } })}
-                                    placeholder="z.B. a1b2c3d4e5f6..."
-                                    className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded w-full px-3 py-2 text-slate-900 dark:text-white placeholder-slate-600 focus:outline-none focus:border-blue-500 font-mono text-sm"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
-                                    Client Secret
-                                </label>
-                                <input
-                                    type="password"
-                                    value={config.spotify?.clientSecret || ''}
-                                    onChange={(e) => updateConfig({ spotify: { ...config.spotify, clientSecret: e.target.value } })}
-                                    placeholder="z.B. x9y8z7w6v5u4..."
-                                    className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded w-full px-3 py-2 text-slate-900 dark:text-white placeholder-slate-600 focus:outline-none focus:border-blue-500 font-mono text-sm"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
-                                    Redirect URI
-                                </label>
-                                <input
-                                    type="text"
-                                    value={config.spotify?.redirectUri || ''}
-                                    onChange={(e) => updateConfig({ spotify: { ...config.spotify, redirectUri: e.target.value } })}
-                                    placeholder="http://localhost:3001/auth/spotify/callback"
-                                    className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded w-full px-3 py-2 text-slate-900 dark:text-white placeholder-slate-600 focus:outline-none focus:border-blue-500 font-mono text-sm"
-                                />
-                                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-                                    Muss in der Spotify Developer App als Redirect URI eingetragen sein.
-                                </p>
-                            </div>
-                        </div>
-
-                        {isSpotifyAuth && (
-                            <div className="mt-4 space-y-4">
-                                <div>
-                                    <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
-                                        Standard-Abspielgerät
-                                    </label>
-                                    <select
-                                        value={config.spotify?.defaultDeviceId || ''}
-                                        onChange={(e) => {
-                                            const device = spotifyDevices.find(d => d.id === e.target.value);
-                                            updateConfig({
-                                                spotify: {
-                                                    ...config.spotify,
-                                                    defaultDeviceId: e.target.value,
-                                                    defaultDeviceName: device?.name || ''
-                                                }
-                                            });
-                                        }}
-                                        className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
-                                    >
-                                        <option value="">Kein Standardgerät</option>
-                                        {spotifyDevices.map((d: any) => (
-                                            <option key={d.id} value={d.id}>
-                                                {d.name} ({d.type})
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-                                        Auf diesem Gerät wird standardmäßig abgespielt (z.B. Sonos).
-                                    </p>
-                                </div>
-                                <button
-                                    onClick={() => {
-                                        fetch(`${API_URL}/api/spotify/devices`, {
-                                            headers: { 'x-device-id': deviceId }
-                                        })
-                                            .then(res => res.json())
-                                            .then(data => { if (data?.devices) setSpotifyDevices(data.devices); })
-                                            .catch(() => {});
-                                    }}
-                                    className="text-sm text-blue-400 hover:text-blue-300 transition flex items-center gap-1"
-                                >
-                                    <RefreshCw className="w-3 h-3" />
-                                    Geräteliste aktualisieren
-                                </button>
-                            </div>
-                        )}
-                    </section>
+                {/* 4. FAMILIE */}
+                {activeTab === 'familie' && (
+                    <SubTabs items={FAMILY_SUBTABS} active={familySub} onChange={setFamilySub} />
                 )}
-
-                {/* 2. EXTERNE DATEN TAB (Camera & HA) */}
-                {activeTab === 'extern' && (
-                    <div className="space-y-8">
-                        <section>
-                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Kamera Stream</h3>
-                            <div className="widget-card bg-white/40 dark:bg-slate-900/40 rounded-lg border border-slate-300/50 dark:border-slate-700/50 p-4">
-                                <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
-                                    RTSP / HTTP Stream URL
-                                </label>
-                                <input
-                                    type="text"
-                                    value={config.cameraUrl || ''}
-                                    onChange={(e) => updateConfig({ cameraUrl: e.target.value })}
-                                    placeholder="rtsp://user:pass@192.168.1.100:554/stream"
-                                    className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded w-full px-3 py-2 text-slate-900 dark:text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
-                                />
-                                <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
-                                    Unterstützt RTSP Streams (werden via Backend transcodiert) oder direkte HTTP MJPEG Streams.
-                                </p>
-                            </div>
-                        </section>
-
-                        <section>
-                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Türklingel-Kamera (Reolink &amp; Co.)</h3>
-                            <div className="widget-card bg-white/40 dark:bg-slate-900/40 rounded-lg border border-slate-300/50 dark:border-slate-700/50 p-4 space-y-4">
-                                <div>
-                                    <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
-                                        HTTP Snapshot URL
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={config.doorbellSnapshotUrl || ''}
-                                        onChange={(e) => updateConfig({ doorbellSnapshotUrl: e.target.value })}
-                                        placeholder="http://USER:PASS@192.168.1.50/cgi-bin/api.cgi?cmd=Snap&channel=0"
-                                        className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded w-full px-3 py-2 text-slate-900 dark:text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
-                                    />
-                                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
-                                        Reolink: <code className="text-slate-500">http://USER:PASS@IP/cgi-bin/api.cgi?cmd=Snap&amp;channel=0</code>.
-                                        Liefert sofort ein JPEG ohne ffmpeg — beste Latenz fürs Klingel-Popup.
-                                    </p>
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
-                                        RTSP Stream URL (optional, für Live-Bild)
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={config.doorbellStreamUrl || ''}
-                                        onChange={(e) => updateConfig({ doorbellStreamUrl: e.target.value })}
-                                        placeholder="rtsp://USER:PASS@192.168.1.50:554/h264Preview_01_main"
-                                        className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded w-full px-3 py-2 text-slate-900 dark:text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
-                                    />
-                                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
-                                        Wird im Klingel-Popup nach 2-3 Sekunden zum Live-Bild umgeschaltet.
-                                        Bleibt leer? Dann zeigt das Popup nur den Snapshot (oder fällt auf die Hauptkamera zurück).
-                                    </p>
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
-                                        Anzeigedauer Popup (Sekunden)
-                                    </label>
-                                    <input
-                                        type="number"
-                                        min={5}
-                                        max={600}
-                                        step={1}
-                                        value={config.doorbellDurationSeconds ?? 30}
-                                        onChange={(e) => {
-                                            const v = parseInt(e.target.value, 10);
-                                            if (Number.isFinite(v)) {
-                                                updateConfig({ doorbellDurationSeconds: Math.min(600, Math.max(5, v)) });
-                                            }
-                                        }}
-                                        className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded w-32 px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
-                                    />
-                                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
-                                        Wie lange das Klingel-Popup offen bleibt (5-600s, Standard 30s).
-                                        Tap aufs Overlay schließt es jederzeit.
-                                    </p>
-                                </div>
-                                <div className="text-xs text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800/50 rounded p-3 border border-slate-300/40 dark:border-slate-700/40">
-                                    <strong>Trigger:</strong> POST oder GET an <code>/api/webhook/doorbell</code> löst das Popup aus.
-                                    Reolink kann diesen Webhook über Home Assistant (z.B. via ONVIF / Reolink-Integration) bei Klingel-Events feuern.
-                                    Ein laufender Bildschirmschoner wird automatisch beendet.
-                                </div>
-                            </div>
-                        </section>
-
-                        <section>
-                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Home Assistant</h3>
-                            <div className="widget-card bg-white/40 dark:bg-slate-900/40 rounded-lg border border-slate-300/50 dark:border-slate-700/50 p-4">
-                                <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
-                                    Dashboard URL
-                                </label>
-                                <input
-                                    type="text"
-                                    value={config.haUrl || ''}
-                                    onChange={(e) => updateConfig({ haUrl: e.target.value })}
-                                    placeholder="http://homeassistant.local:8123/lovelace/dashboard"
-                                    className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded w-full px-3 py-2 text-slate-900 dark:text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
-                                />
-                                <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
-                                    Diese URL wird auf der "Home" Seite als Vollbild (Iframe) angezeigt.
-                                </p>
-                            </div>
-                        </section>
-                    </div>
-                )}
-
-                {/* 3. ANSICHT TAB */}
-                {activeTab === 'ansicht' && (
-                    <div className="space-y-8">
-                        <section>
-                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-2">Dashboard-Kacheln</h3>
-                            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-2xl mb-4">
-                                Weniger Kacheln in der unteren Reihe = mehr Platz für die übrigen.
-                                Abgeschaltete Kacheln bleiben über die Navigation erreichbar.
-                            </p>
-                            <div className="grid grid-cols-2 md:grid-cols-3 gap-3 max-w-2xl">
-                                {[
-                                    { id: 'camera', label: 'Kamera' },
-                                    { id: 'countdown', label: 'Nächstes Event' },
-                                    { id: 'moon', label: 'Mondphase' },
-                                    { id: 'chores', label: 'Aufgaben' },
-                                    { id: 'taschengeld', label: 'Taschengeld' },
-                                    { id: 'sonos', label: 'Sonos' },
-                                ].map(widget => {
-                                    const widgets = config.dashboard?.widgets || {};
-                                    const checked = (widgets as Record<string, boolean | undefined>)[widget.id] !== false;
-                                    return (
-                                        <label
-                                            key={widget.id}
-                                            className="flex items-center space-x-3 bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg px-4 py-3 cursor-pointer"
-                                        >
-                                            <input
-                                                type="checkbox"
-                                                checked={checked}
-                                                onChange={(e) => updateConfig({
-                                                    dashboard: {
-                                                        ...config.dashboard,
-                                                        widgets: { ...widgets, [widget.id]: e.target.checked }
-                                                    }
-                                                })}
-                                                className="w-5 h-5 rounded border-slate-600 text-blue-600 focus:ring-blue-500 focus:ring-offset-slate-900"
-                                            />
-                                            <span>{widget.label}</span>
-                                        </label>
-                                    );
-                                })}
-                                <label className="flex items-center space-x-3 bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg px-4 py-3 cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        checked={config.flights?.showOnDashboard !== false}
-                                        onChange={(e) => updateConfig({ flights: { ...config.flights, showOnDashboard: e.target.checked } })}
-                                        className="w-5 h-5 rounded border-slate-600 text-blue-600 focus:ring-blue-500 focus:ring-offset-slate-900"
-                                    />
-                                    <span>Flugradar</span>
-                                </label>
-                            </div>
-                        </section>
-
-                        <section>
-                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Wetter Standort</h3>
-                            <input
-                                type="text"
-                                value={config.weatherLocation}
-                                onChange={(e) => updateConfig({ weatherLocation: e.target.value })}
-                                className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full max-w-md focus:outline-none focus:border-blue-500"
-                            />
-                        </section>
-
-                        <section>
-                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Weihnachtsmannroute</h3>
-                            <div className="space-y-4">
-                                <label className="flex items-center space-x-3">
-                                    <input
-                                        type="checkbox"
-                                        checked={config.santaRouteEnabled}
-                                        onChange={(e) => updateConfig({ santaRouteEnabled: e.target.checked })}
-                                        className="w-5 h-5 rounded border-slate-600 text-blue-600 focus:ring-blue-500 focus:ring-offset-slate-900"
-                                    />
-                                    <span>Aktiviere Weihnachtsmannroute</span>
-                                </label>
-
-                                {config.santaRouteEnabled && (
-                                    <div className="pl-8">
-                                        <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">
-                                            Tracker Adresse (Fallback: noradsanta.org)
-                                        </label>
-                                        <input
-                                            type="text"
-                                            value={config.santaRouteAddress || ''}
-                                            onChange={(e) => updateConfig({ santaRouteAddress: e.target.value })}
-                                            placeholder="https://www.noradsanta.org/en/map"
-                                            className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full max-w-md focus:outline-none focus:border-blue-500"
-                                        />
-                                    </div>
-                                )}
-                            </div>
-                        </section>
-
-                        <section>
-                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Flugradar</h3>
-                            <div className="space-y-4">
-                                <label className="flex items-center space-x-3">
-                                    <input
-                                        type="checkbox"
-                                        checked={config.flights?.showOnDashboard !== false}
-                                        onChange={(e) => updateConfig({ flights: { ...config.flights, showOnDashboard: e.target.checked } })}
-                                        className="w-5 h-5 rounded border-slate-600 text-blue-600 focus:ring-blue-500 focus:ring-offset-slate-900"
-                                    />
-                                    <span>Flugradar-Kachel auf dem Dashboard anzeigen</span>
-                                </label>
-
-                                <p className="text-sm text-slate-500 dark:text-slate-400 max-w-2xl">
-                                    Die Seite „Flugradar" ist unabhängig davon immer über die Navigation erreichbar.
-                                    Ohne eigene Koordinaten wird der Wetter-Standort verwendet.
-                                </p>
-
-                                <div className="grid grid-cols-2 gap-4 max-w-md">
-                                    <div>
-                                        <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Breitengrad (optional)</label>
-                                        <input
-                                            type="number"
-                                            step="0.0001"
-                                            value={config.flights?.lat ?? ''}
-                                            onChange={(e) => updateConfig({ flights: { ...config.flights, lat: e.target.value === '' ? undefined : parseFloat(e.target.value) } })}
-                                            placeholder="z.B. 51.2277"
-                                            className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Längengrad (optional)</label>
-                                        <input
-                                            type="number"
-                                            step="0.0001"
-                                            value={config.flights?.lon ?? ''}
-                                            onChange={(e) => updateConfig({ flights: { ...config.flights, lon: e.target.value === '' ? undefined : parseFloat(e.target.value) } })}
-                                            placeholder="z.B. 6.7735"
-                                            className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Umkreis (km)</label>
-                                        <input
-                                            type="number"
-                                            min={5}
-                                            max={400}
-                                            value={config.flights?.radiusKm ?? 60}
-                                            onChange={(e) => updateConfig({ flights: { ...config.flights, radiusKm: parseInt(e.target.value, 10) || 60 } })}
-                                            className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Aktualisierung (Sek.)</label>
-                                        <input
-                                            type="number"
-                                            min={10}
-                                            max={300}
-                                            value={config.flights?.refreshSeconds ?? 20}
-                                            onChange={(e) => updateConfig({ flights: { ...config.flights, refreshSeconds: parseInt(e.target.value, 10) || 20 } })}
-                                            className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500"
-                                        />
-                                    </div>
-                                    <div className="col-span-2">
-                                        <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Datenquelle</label>
-                                        <select
-                                            value={config.flights?.source || 'adsb.lol'}
-                                            onChange={(e) => updateConfig({ flights: { ...config.flights, source: e.target.value } })}
-                                            className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500"
-                                        >
-                                            <option value="adsb.lol">adsb.lol (Standard)</option>
-                                            <option value="adsb.fi">adsb.fi</option>
-                                            <option value="airplanes.live">airplanes.live (nur für Feeder)</option>
-                                        </select>
-                                        <p className="text-xs text-slate-500 mt-1">Fällt die gewählte Quelle aus, werden die anderen automatisch genutzt (gilt auch für die Militärluftlage im Lage-Index).</p>
-                                    </div>
-                                    <div className="col-span-2">
-                                        <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">adsb.lol-API-Schlüssel (optional – ohne Schlüssel ca. 500 Abrufe pro Tag)</label>
-                                        <input
-                                            type="password"
-                                            autoComplete="off"
-                                            defaultValue={config.flights?.adsbLolKey || ''}
-                                            onBlur={(e) => updateConfig({ flights: { ...config.flights, adsbLolKey: e.target.value.trim() || undefined } })}
-                                            placeholder="leer = ohne Schlüssel"
-                                            className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500"
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-
-                        <PrinterAdmin />
-
-                        <section>
-                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Anzeigeoptionen</h3>
-                            <div className="space-y-4">
-                                <label className="flex items-center space-x-3">
-                                    <input
-                                        type="checkbox"
-                                        checked={config.showSeconds}
-                                        onChange={(e) => updateConfig({ showSeconds: e.target.checked })}
-                                        className="w-5 h-5 rounded border-slate-600 text-blue-600 focus:ring-blue-500 focus:ring-offset-slate-900"
-                                    />
-                                    <span>Sekundenzeiger anzeigen</span>
-                                </label>
-                            </div>
-                        </section>
-
-                        <section>
-                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Wetter Warnungen (DWD)</h3>
-                            <div className="widget-card bg-white/40 dark:bg-slate-900/40 rounded-lg border border-slate-300/50 dark:border-slate-700/50 p-4">
-                                <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-                                    Wählen Sie aus, welche Warnmeldungen <strong>ignoriert</strong> werden sollen. Aktive Buttons bedeuten, dass diese Warnung <strong>nicht</strong> angezeigt wird.
-                                </p>
-                                <div className="flex flex-wrap gap-2">
-                                    {[
-                                        { id: 'frost', label: 'Frost' },
-                                        { id: 'ice', label: 'Glätte / Eis' },
-                                        { id: 'fog', label: 'Nebel' },
-                                        { id: 'wind', label: 'Wind / Sturm' },
-                                        { id: 'rain', label: 'Regen' },
-                                        { id: 'snow', label: 'Schnee' },
-                                        { id: 'thunderstorm', label: 'Gewitter' },
-                                        { id: 'heat', label: 'Hitze' },
-                                        { id: 'uv', label: 'UV-Strahlung' },
-                                    ].map(type => {
-                                        const isExcluded = (config.weatherAlertExclusions || []).includes(type.id);
-                                        return (
-                                            <button
-                                                key={type.id}
-                                                onClick={() => {
-                                                    const current = config.weatherAlertExclusions || [];
-                                                    const newExclusions = current.includes(type.id)
-                                                        ? current.filter(id => id !== type.id)
-                                                        : [...current, type.id];
-                                                    updateConfig({ weatherAlertExclusions: newExclusions });
-                                                }}
-                                                className={`px-3 py-1.5 rounded-lg text-sm font-bold transition flex items-center gap-2 ${isExcluded
-                                                    ? 'bg-red-500/20 text-red-400 border border-red-500/50'
-                                                    : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500'
-                                                    }`}
-                                            >
-                                                {isExcluded ? <ShieldAlert className="w-4 h-4" /> : <Shield className="w-4 h-4 text-slate-600" />}
-                                                {type.label}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        </section>
-
-                        <section className="widget-card bg-white/40 dark:bg-slate-900/40 rounded-lg border border-slate-300/50 dark:border-slate-700/50 p-4">
-                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Bildschirmschoner (Nachtmodus)</h3>
-                            <div className="space-y-4">
-                                <label className="flex items-center space-x-3">
-                                    <input
-                                        type="checkbox"
-                                        checked={config.screensaver?.enabled}
-                                        onChange={(e) => updateConfig({ screensaver: { ...(config.screensaver || { start: '22:00', end: '06:00' }), enabled: e.target.checked } as any })}
-                                        className="w-5 h-5 rounded border-slate-600 text-blue-600 focus:ring-blue-500 focus:ring-offset-slate-900"
-                                    />
-                                    <span>Aktivieren (3 Min. Inaktivität)</span>
-                                </label>
-
-                                {config.screensaver?.enabled && (
-                                    <div className="grid grid-cols-2 gap-4 pl-8">
-                                        <div>
-                                            <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Startzeit</label>
-                                            <input
-                                                type="time"
-                                                value={config.screensaver.start}
-                                                onChange={(e) => updateConfig({ screensaver: { ...config.screensaver!, start: e.target.value } })}
-                                                className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 w-full"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Endzeit</label>
-                                            <input
-                                                type="time"
-                                                value={config.screensaver.end}
-                                                onChange={(e) => updateConfig({ screensaver: { ...config.screensaver!, end: e.target.value } })}
-                                                className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 w-full"
-                                            />
-                                        </div>
-                                        <p className="col-span-2 text-xs text-slate-400 dark:text-slate-500">
-                                            Der Bildschirmschoner wird nur in diesem Zeitraum bei Inaktivität aktiviert.
-                                        </p>
-                                    </div>
-                                )}
-                            </div>
-                        </section>
-
-                        <section className="widget-card bg-white/40 dark:bg-slate-900/40 rounded-lg border border-slate-300/50 dark:border-slate-700/50 p-4">
-                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Bildschirmschoner (Tagsüber – iCloud Album)</h3>
-                            <div className="space-y-4">
-                                <label className="flex items-center space-x-3">
-                                    <input
-                                        type="checkbox"
-                                        checked={!!config.screensaver?.photoEnabled}
-                                        onChange={(e) => updateConfig({
-                                            screensaver: {
-                                                ...(config.screensaver || { enabled: false, start: '22:00', end: '06:00' }),
-                                                photoEnabled: e.target.checked
-                                            } as any
-                                        })}
-                                        className="w-5 h-5 rounded border-slate-600 text-blue-600 focus:ring-blue-500 focus:ring-offset-slate-900"
-                                    />
-                                    <span>Foto-Diashow außerhalb des Nacht-Zeitraums aktivieren</span>
-                                </label>
-
-                                {config.screensaver?.photoEnabled && (
-                                    <div className="grid grid-cols-2 gap-4 pl-8">
-                                        <div className="col-span-2">
-                                            <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">
-                                                iCloud Freigabe-Link
-                                            </label>
-                                            <input
-                                                type="text"
-                                                placeholder="https://www.icloud.com/sharedalbum/#... oder https://share.icloud.com/photos/..."
-                                                value={config.screensaver?.photoAlbumUrl || ''}
-                                                onChange={(e) => updateConfig({
-                                                    screensaver: { ...config.screensaver!, photoAlbumUrl: e.target.value }
-                                                })}
-                                                className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 w-full"
-                                            />
-                                            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-                                                Ein in der Fotos-App geteiltes Album mit aktivierter „Öffentliche Website“. Akzeptiert werden <code>https://www.icloud.com/sharedalbum/#…</code> und <code>https://share.icloud.com/photos/…</code>.
-                                            </p>
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Inaktivität (Minuten)</label>
-                                            <input
-                                                type="number"
-                                                min={1}
-                                                max={120}
-                                                value={config.screensaver?.photoIdleMinutes ?? 5}
-                                                onChange={(e) => updateConfig({
-                                                    screensaver: { ...config.screensaver!, photoIdleMinutes: Math.max(1, parseInt(e.target.value || '5', 10)) }
-                                                })}
-                                                className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 w-full"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Bildwechsel (Sekunden)</label>
-                                            <input
-                                                type="number"
-                                                min={3}
-                                                max={300}
-                                                value={config.screensaver?.photoIntervalSeconds ?? 10}
-                                                onChange={(e) => updateConfig({
-                                                    screensaver: { ...config.screensaver!, photoIntervalSeconds: Math.max(3, parseInt(e.target.value || '10', 10)) }
-                                                })}
-                                                className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 w-full"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Übergangseffekt</label>
-                                            <select
-                                                value={config.screensaver?.photoTransition ?? 'random'}
-                                                onChange={(e) => updateConfig({
-                                                    screensaver: { ...config.screensaver!, photoTransition: e.target.value as any }
-                                                })}
-                                                className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 w-full"
-                                            >
-                                                <option value="random">Zufall</option>
-                                                <option value="crossfade">Überblenden</option>
-                                                <option value="slide">Hereingleiten</option>
-                                                <option value="push">Schieben</option>
-                                                <option value="zoom">Zoom</option>
-                                                <option value="flip">3D-Kippen</option>
-                                                <option value="blur">Weichzeichner</option>
-                                            </select>
-                                        </div>
-                                        <p className="col-span-2 text-xs text-slate-400 dark:text-slate-500">
-                                            Die Diashow startet außerhalb des Nacht-Zeitraums nach der oben angegebenen Inaktivität. Im Nacht-Zeitraum wird stattdessen der schwarze Uhr-Bildschirmschoner verwendet.
-                                        </p>
-                                    </div>
-                                )}
-                            </div>
-                        </section>
-                    </div>
-                )}
-
-                {/* 4. ZUGANGSDATEN TAB */}
-                {activeTab === 'zugangsdaten' && (
-                    <section>
-                        <div>
-                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Notion Integration</h3>
-                            <div className="widget-card bg-white/40 dark:bg-slate-900/40 rounded-lg border border-slate-300/50 dark:border-slate-700/50 p-6 space-y-4">
-                                <div>
-                                    <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Notion Integration Token</label>
-                                    <input
-                                        type="password"
-                                        value={config.notionKey || ''}
-                                        onChange={(e) => updateConfig({ notionKey: e.target.value })}
-                                        placeholder="secret_..."
-                                        className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500 font-mono text-sm"
-                                    />
-                                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Erstellen Sie einen Token unter <a href="https://www.notion.so/my-integrations" target="_blank" className="text-blue-400 hover:underline">my-integrations</a>.</p>
-                                </div>
-                                <div>
-                                    <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Database ID</label>
-                                    <input
-                                        type="text"
-                                        value={config.notionDatabaseId || ''}
-                                        onChange={(e) => updateConfig({ notionDatabaseId: e.target.value })}
-                                        placeholder="32-stellige ID aus der URL"
-                                        className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500 font-mono text-sm"
-                                    />
-                                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Die ID der Datenbank, die Ihre Notizen enthält.</p>
-                                </div>
-                                <div>
-                                    <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Aktualisierungsintervall (Minuten)</label>
-                                    <input
-                                        type="number"
-                                        min="1"
-                                        max="60"
-                                        value={config.notionRefreshInterval || 5}
-                                        onChange={(e) => updateConfig({ notionRefreshInterval: parseInt(e.target.value) || 5 })}
-                                        className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500 w-24"
-                                    />
-                                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Wie oft sollen neue Notizen geladen werden?</p>
-                                </div>
-                            </div>
-                        </div>
-                    </section>
-                )}
-
-                {/* 5. DATENSICHERUNG TAB */}
-                {activeTab === 'backup' && (
-                    <section>
-                        <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Backup & Wiederherstellung</h3>
-                        {/* ... backup content ... */}
-                        <div className="widget-card bg-white/40 dark:bg-slate-900/40 rounded-lg border border-slate-300/50 dark:border-slate-700/50 p-6 space-y-6">
-                            <div>
-                                <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-2">Exportieren</h4>
-                                <p className="text-sm text-slate-400 dark:text-slate-500 mb-3">Lade die aktuelle Konfiguration als JSON-Datei herunter.</p>
-                                <button
-                                    onClick={handleExport}
-                                    className="flex items-center space-x-2 bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-4 py-2 rounded-lg hover:bg-slate-300 dark:hover:bg-slate-700 transition"
-                                >
-                                    <Download className="w-5 h-5 text-blue-400" />
-                                    <span>Einstellungen exportieren</span>
-                                </button>
-                            </div>
-
-                            <div className="border-t border-slate-300/50 dark:border-slate-700/50 pt-6">
-                                <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-2">Importieren</h4>
-                                <p className="text-sm text-slate-400 dark:text-slate-500 mb-3">Stellen Sie eine zuvor gesicherte Konfiguration wieder her.</p>
-                                <label className="flex items-center space-x-2 bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-4 py-2 rounded-lg hover:bg-slate-300 dark:hover:bg-slate-700 transition cursor-pointer w-fit">
-                                    <Upload className="w-5 h-5 text-green-400" />
-                                    <span>Einstellungen importieren</span>
-                                    <input type="file" accept=".json" onChange={handleImport} className="hidden" />
-                                </label>
-                            </div>
-                        </div>
-                    </section>
-                )}
-
-                {/* 6. WARTUNG TAB */}
-                {activeTab === 'wartung' && (
-                    <div className="space-y-6">
-                        <section>
-                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4 flex items-center gap-2">
-                                <Server className="w-6 h-6" /> System Wartung
-                            </h3>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                {/* 1. Page Refresh */}
-                                <div className="widget-card bg-white/40 dark:bg-slate-900/40 p-6 rounded-xl border border-slate-300/50 dark:border-slate-700/50 flex flex-col items-start hover:border-blue-500/50 transition">
-                                    <div className="bg-blue-500/20 p-3 rounded-lg text-blue-400 mb-4">
-                                        <RefreshCw className="w-8 h-8" />
-                                    </div>
-                                    <h4 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Seite aktualisieren</h4>
-                                    <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 flex-grow">
-                                        Lädt die aktuelle Seite im Browser neu. Behebt meistens Darstellungsfehler.
-                                    </p>
-                                    <button
-                                        onClick={handleRefresh}
-                                        className="w-full py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-900 dark:text-white rounded-lg font-medium transition border border-slate-400 dark:border-slate-600"
-                                    >
-                                        Neu laden
-                                    </button>
-                                </div>
-
-                                {/* 1b. Keyboard Toggle */}
-                                <div className={`widget-card p-6 rounded-xl border flex flex-col items-start transition ${isKeyboardActive ? 'bg-blue-900/40 border-blue-500/50' : 'bg-white/40 dark:bg-slate-900/40 border-slate-300/50 dark:border-slate-700/50 hover:border-blue-500/50'}`}>
-                                    <div className={`p-3 rounded-lg mb-4 ${isKeyboardActive ? 'bg-blue-500 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400'}`}>
-                                        <Keyboard className="w-8 h-8" />
-                                    </div>
-                                    <h4 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Bildschirmtastatur</h4>
-                                    <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 flex-grow">
-                                        Aktiviert eine virtuelle Tastatur auf allen Dashboards. Wird beim Sperren automatisch deaktiviert.
-                                    </p>
-                                    <button
-                                        onClick={toggleKeyboard}
-                                        className={`w-full py-2 rounded-lg font-bold transition ${isKeyboardActive ? 'bg-blue-600 hover:bg-blue-500 text-white' : 'bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-900 dark:text-white border border-slate-400 dark:border-slate-600'}`}
-                                    >
-                                        {isKeyboardActive ? 'Deaktivieren' : 'Aktivieren'}
-                                    </button>
-                                </div>
-
-                                {/* 2. Reload Content */}
-                                <div className="widget-card bg-white/40 dark:bg-slate-900/40 p-6 rounded-xl border border-slate-300/50 dark:border-slate-700/50 flex flex-col items-start hover:border-yellow-500/50 transition">
-                                    <div className="bg-yellow-500/20 p-3 rounded-lg text-yellow-400 mb-4">
-                                        <Database className="w-8 h-8" />
-                                    </div>
-                                    <h4 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Inhalte neuziehen</h4>
-                                    <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 flex-grow">
-                                        Leert den Server-Cache (Google, Notion) und lädt die Seite neu, um frische Daten zu erzwingen.
-                                    </p>
-                                    <button
-                                        onClick={handleReloadContent}
-                                        className="w-full py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-900 dark:text-white rounded-lg font-medium transition border border-slate-400 dark:border-slate-600"
-                                    >
-                                        Cache leeren & Laden
-                                    </button>
-                                </div>
-
-                                {/* 3. Git Pull */}
-                                <div className="widget-card bg-white/40 dark:bg-slate-900/40 p-6 rounded-xl border border-slate-300/50 dark:border-slate-700/50 flex flex-col items-start hover:border-green-500/50 transition">
-                                    <div className="bg-green-500/20 p-3 rounded-lg text-green-400 mb-4">
-                                        <GitBranch className="w-8 h-8" />
-                                    </div>
-                                    <h4 className="text-lg font-bold text-slate-900 dark:text-white mb-2">System Update</h4>
-                                    <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 flex-grow">
-                                        Führt `git pull` aus, um die neueste Version vom Server zu laden und startet neu.
-                                    </p>
-                                    <button
-                                        onClick={handleSystemUpdate}
-                                        className="w-full py-2 bg-green-600 hover:bg-green-500 text-white rounded-lg font-bold transition shadow-lg shadow-green-900/20"
-                                    >
-                                        Update starten
-                                    </button>
-                                </div>
-
-                                {/* 4. Album Cache Reset */}
-                                <div className="widget-card bg-white/40 dark:bg-slate-900/40 p-6 rounded-xl border border-slate-300/50 dark:border-slate-700/50 flex flex-col items-start hover:border-purple-500/50 transition">
-                                    <div className="bg-purple-500/20 p-3 rounded-lg text-purple-400 mb-4">
-                                        <Image className="w-8 h-8" />
-                                    </div>
-                                    <h4 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Album-Cache leeren</h4>
-                                    <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 flex-grow">
-                                        Leert den Server-Cache der iCloud-Album-Fotos. Beim nächsten Screensaver-Start werden frische Bilder geladen.
-                                    </p>
-                                    <button
-                                        onClick={async () => {
-                                            try {
-                                                const res = await fetch(`${getApiUrl()}/api/icloud/album/refresh`, {
-                                                    method: 'POST',
-                                                    headers: { 'x-device-id': deviceId }
-                                                });
-                                                if (res.ok) {
-                                                    alert('Album-Cache wurde geleert.');
-                                                } else {
-                                                    alert('Fehler beim Leeren des Caches.');
-                                                }
-                                            } catch {
-                                                alert('Server nicht erreichbar.');
-                                            }
-                                        }}
-                                        className="w-full py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-900 dark:text-white rounded-lg font-medium transition border border-slate-400 dark:border-slate-600"
-                                    >
-                                        Cache leeren
-                                    </button>
-                                </div>
-                            </div>
-                        </section>
-
-                        {/* Design / Theme Section */}
-                        <section>
-                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4 flex items-center gap-2">
-                                Design
-                            </h3>
-                            <div className="widget-card bg-white/40 dark:bg-slate-900/40 rounded-xl border border-slate-300/50 dark:border-slate-700/50 p-5 space-y-4">
-                                <div>
-                                    <label className="block text-sm font-bold text-slate-600 dark:text-slate-400 mb-2">Designstil</label>
-                                    <div className="grid grid-cols-3 gap-3">
-                                        {([
-                                            { id: 'classic', name: 'Klassisch', desc: 'Klares Standard-Design', preview: 'bg-slate-100 dark:bg-slate-950', card: 'bg-white dark:bg-slate-800 rounded-md border border-slate-200 dark:border-slate-700' },
-                                            { id: 'glass', name: 'Glas', desc: 'Transparente Karten mit Blur-Effekt', preview: 'bg-gradient-to-br from-blue-200 via-indigo-200 to-pink-200 dark:from-slate-900 dark:via-indigo-950 dark:to-sky-950', card: 'bg-white/40 dark:bg-slate-900/50 backdrop-blur rounded-lg border border-white/50 dark:border-white/10' },
-                                            { id: 'family', name: 'Familie', desc: 'Warm, rund & familienfreundlich', preview: 'bg-[#faf5ec] dark:bg-[#1c1917]', card: 'bg-white dark:bg-[#292524] rounded-xl border border-[#f0e7d8] dark:border-[#44403c] shadow-md' },
-                                        ] as const).map(d => (
-                                            <button
-                                                key={d.id}
-                                                onClick={() => updateConfig({ design: d.id })}
-                                                className={`text-left rounded-xl overflow-hidden border-2 transition ${
-                                                    (config.design || 'classic') === d.id
-                                                        ? 'border-blue-500 ring-2 ring-blue-500/30'
-                                                        : 'border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500'
-                                                }`}
-                                            >
-                                                <div className={`h-16 p-2 flex gap-1.5 ${d.preview}`}>
-                                                    <div className={`flex-1 ${d.card}`} />
-                                                    <div className={`flex-1 ${d.card}`} />
-                                                </div>
-                                                <div className="px-3 py-2 bg-white dark:bg-slate-900">
-                                                    <div className="text-sm font-bold text-slate-800 dark:text-slate-100">{d.name}</div>
-                                                    <div className="text-xs text-slate-500 dark:text-slate-400">{d.desc}</div>
-                                                </div>
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-bold text-slate-600 dark:text-slate-400 mb-2">Farbmodus</label>
-                                    <div className="flex gap-2">
-                                        {(['dark', 'light', 'auto'] as const).map(mode => (
-                                            <button
-                                                key={mode}
-                                                onClick={() => updateConfig({ theme: mode })}
-                                                className={`flex-1 py-2.5 rounded-lg font-bold text-sm transition ${
-                                                    config.theme === mode
-                                                        ? 'bg-blue-600 text-white shadow-lg'
-                                                        : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600'
-                                                }`}
-                                            >
-                                                {mode === 'dark' ? 'Dunkel' : mode === 'light' ? 'Hell' : 'Automatisch'}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                {config.theme === 'auto' && (
-                                    <div className="bg-slate-100 dark:bg-slate-800/60 rounded-lg p-4 border border-slate-300 dark:border-slate-700 space-y-3">
-                                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                                            Im Auto-Modus wechselt das Design nach Uhrzeit zwischen Hell und Dunkel.
-                                        </p>
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <div>
-                                                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Dunkel ab</label>
-                                                <input
-                                                    type="time"
-                                                    value={config.themeSchedule?.darkStart || '20:00'}
-                                                    onChange={(e) => updateConfig({
-                                                        themeSchedule: {
-                                                            ...config.themeSchedule || { darkStart: '20:00', darkEnd: '07:00' },
-                                                            darkStart: e.target.value
-                                                        }
-                                                    })}
-                                                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
-                                                />
-                                            </div>
-                                            <div>
-                                                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Hell ab</label>
-                                                <input
-                                                    type="time"
-                                                    value={config.themeSchedule?.darkEnd || '07:00'}
-                                                    onChange={(e) => updateConfig({
-                                                        themeSchedule: {
-                                                            ...config.themeSchedule || { darkStart: '20:00', darkEnd: '07:00' },
-                                                            darkEnd: e.target.value
-                                                        }
-                                                    })}
-                                                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
-                                                />
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        </section>
-                    </div>
-                )
-                }
 
                 {/* 7. AUFGABEN TAB */}
                 {
-                    activeTab === 'aufgaben' && (
+                    activeTab === 'familie' && familySub === 'aufgaben' && (
                         <div className="space-y-8">
                             {/* KIDS MANAGEMENT */}
                             <section>
@@ -1749,7 +1269,7 @@ const AdminSettings: React.FC = () => {
                 }
 
                 {/* 8. BELOHNUNGEN TAB */}
-                {activeTab === 'belohnungen' && (
+                {activeTab === 'familie' && familySub === 'sterne' && (
                     <div className="space-y-8">
                         {/* Mode Selection */}
                         <section>
@@ -1983,27 +1503,12 @@ const AdminSettings: React.FC = () => {
                     </div>
                 )}
 
-                {/* BATHROOM TAB */}
-                {activeTab === 'bad' && (
-                    <BathroomAdmin />
-                )}
-
-                {/* LAGE-INDEX TAB */}
-                {activeTab === 'lage' && (
-                    <LageAdmin />
-                )}
-
-                {activeTab === 'taschengeld' && (
+                {activeTab === 'familie' && familySub === 'taschengeld' && (
                     <TaschengeldAdmin />
                 )}
 
-                {/* HAUSHALT TAB */}
-                {activeTab === 'haushalt' && (
-                    <HouseholdAdmin />
-                )}
-
                 {/* CAT CARE & NOTE TAB */}
-                {activeTab === 'katze' && (
+                {activeTab === 'familie' && familySub === 'katze' && (
                     <div className="space-y-6">
                         {/* Katze */}
                         <section className="bg-slate-200/30 dark:bg-slate-800/30 p-6 rounded-xl border border-slate-300 dark:border-slate-700 space-y-6">
@@ -2188,10 +1693,278 @@ const AdminSettings: React.FC = () => {
                     </div>
                 )}
 
-                {/* 6. GERÄTE TAB (Security) */}
-                {
-                    activeTab === 'geraete' && (
-                        <div className="space-y-6">
+                {/* 5. LAGE & SICHERHEIT */}
+                {activeTab === 'lage' && (
+                    <LageAdmin part="lage" />
+                )}
+
+                {/* 6. DIENSTE & ZUGÄNGE: jeder Dienst mit seinen Zugangsdaten */}
+                {activeTab === 'dienste' && (
+                    <SubTabs items={SERVICE_SUBTABS} active={serviceSub} onChange={setServiceSub} />
+                )}
+
+                {activeTab === 'dienste' && serviceSub === 'ha' && (
+                    <div className="space-y-8">
+                        <section>
+                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Home Assistant – Dashboard (Seite „SmartHome“)</h3>
+                            <div className="widget-card bg-white/40 dark:bg-slate-900/40 rounded-lg border border-slate-300/50 dark:border-slate-700/50 p-4">
+                                <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
+                                    Dashboard URL
+                                </label>
+                                <input
+                                    type="text"
+                                    value={config.haUrl || ''}
+                                    onChange={(e) => updateConfig({ haUrl: e.target.value })}
+                                    placeholder="http://homeassistant.local:8123/lovelace/dashboard"
+                                    className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded w-full px-3 py-2 text-slate-900 dark:text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
+                                />
+                                <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
+                                    Diese URL wird auf der "Home" Seite als Vollbild (Iframe) angezeigt.
+                                </p>
+                            </div>
+                        </section>
+                        <LageAdmin part="ha" />
+                    </div>
+                )}
+
+                {activeTab === 'dienste' && serviceSub === 'kameras' && (
+                    <div className="space-y-8">
+                        <section>
+                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Kamera-Kachel (Stream)</h3>
+                            <div className="widget-card bg-white/40 dark:bg-slate-900/40 rounded-lg border border-slate-300/50 dark:border-slate-700/50 p-4">
+                                <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
+                                    RTSP / HTTP Stream URL
+                                </label>
+                                <input
+                                    type="text"
+                                    value={config.cameraUrl || ''}
+                                    onChange={(e) => updateConfig({ cameraUrl: e.target.value })}
+                                    placeholder="rtsp://user:pass@192.168.1.100:554/stream"
+                                    className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded w-full px-3 py-2 text-slate-900 dark:text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
+                                />
+                                <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
+                                    Unterstützt RTSP Streams (werden via Backend transcodiert) oder direkte HTTP MJPEG Streams.
+                                </p>
+                            </div>
+                        </section>
+
+                        <section>
+                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Türklingel-Kamera (Reolink &amp; Co.)</h3>
+                            <div className="widget-card bg-white/40 dark:bg-slate-900/40 rounded-lg border border-slate-300/50 dark:border-slate-700/50 p-4 space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
+                                        HTTP Snapshot URL
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={config.doorbellSnapshotUrl || ''}
+                                        onChange={(e) => updateConfig({ doorbellSnapshotUrl: e.target.value })}
+                                        placeholder="http://USER:PASS@192.168.1.50/cgi-bin/api.cgi?cmd=Snap&channel=0"
+                                        className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded w-full px-3 py-2 text-slate-900 dark:text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
+                                    />
+                                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
+                                        Reolink: <code className="text-slate-500">http://USER:PASS@IP/cgi-bin/api.cgi?cmd=Snap&amp;channel=0</code>.
+                                        Liefert sofort ein JPEG ohne ffmpeg — beste Latenz fürs Klingel-Popup.
+                                    </p>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
+                                        RTSP Stream URL (optional, für Live-Bild)
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={config.doorbellStreamUrl || ''}
+                                        onChange={(e) => updateConfig({ doorbellStreamUrl: e.target.value })}
+                                        placeholder="rtsp://USER:PASS@192.168.1.50:554/h264Preview_01_main"
+                                        className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded w-full px-3 py-2 text-slate-900 dark:text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
+                                    />
+                                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
+                                        Wird im Klingel-Popup nach 2-3 Sekunden zum Live-Bild umgeschaltet.
+                                        Bleibt leer? Dann zeigt das Popup nur den Snapshot (oder fällt auf die Hauptkamera zurück).
+                                    </p>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
+                                        Anzeigedauer Popup (Sekunden)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min={5}
+                                        max={600}
+                                        step={1}
+                                        value={config.doorbellDurationSeconds ?? 30}
+                                        onChange={(e) => {
+                                            const v = parseInt(e.target.value, 10);
+                                            if (Number.isFinite(v)) {
+                                                updateConfig({ doorbellDurationSeconds: Math.min(600, Math.max(5, v)) });
+                                            }
+                                        }}
+                                        className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded w-32 px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                                    />
+                                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
+                                        Wie lange das Klingel-Popup offen bleibt (5-600s, Standard 30s).
+                                        Tap aufs Overlay schließt es jederzeit.
+                                    </p>
+                                </div>
+                                <div className="text-xs text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800/50 rounded p-3 border border-slate-300/40 dark:border-slate-700/40">
+                                    <strong>Trigger:</strong> POST oder GET an <code>/api/webhook/doorbell</code> löst das Popup aus.
+                                    Reolink kann diesen Webhook über Home Assistant (z.B. via ONVIF / Reolink-Integration) bei Klingel-Events feuern.
+                                    Ein laufender Bildschirmschoner wird automatisch beendet.
+                                </div>
+                            </div>
+                        </section>
+                        <p className="text-sm text-slate-500 dark:text-slate-400">
+                            Kamera-Board und Frigate-Erkennung findest du unter „Lage &amp; Sicherheit“.
+                        </p>
+                    </div>
+                )}
+
+                {activeTab === 'dienste' && serviceSub === 'flugradar' && (
+                    <div className="space-y-8">
+                        <section>
+                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Flugradar</h3>
+                            <div className="space-y-4">
+                                <label className="flex items-center space-x-3">
+                                    <input
+                                        type="checkbox"
+                                        checked={config.flights?.showOnDashboard !== false}
+                                        onChange={(e) => updateConfig({ flights: { ...config.flights, showOnDashboard: e.target.checked } })}
+                                        className="w-5 h-5 rounded border-slate-600 text-blue-600 focus:ring-blue-500 focus:ring-offset-slate-900"
+                                    />
+                                    <span>Flugradar-Kachel auf dem Dashboard anzeigen</span>
+                                </label>
+
+                                <p className="text-sm text-slate-500 dark:text-slate-400 max-w-2xl">
+                                    Die Seite „Flugradar" ist unabhängig davon immer über die Navigation erreichbar.
+                                    Ohne eigene Koordinaten wird der Wetter-Standort verwendet.
+                                </p>
+
+                                <div className="grid grid-cols-2 gap-4 max-w-md">
+                                    <div>
+                                        <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Breitengrad (optional)</label>
+                                        <input
+                                            type="number"
+                                            step="0.0001"
+                                            value={config.flights?.lat ?? ''}
+                                            onChange={(e) => updateConfig({ flights: { ...config.flights, lat: e.target.value === '' ? undefined : parseFloat(e.target.value) } })}
+                                            placeholder="z.B. 51.2277"
+                                            className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Längengrad (optional)</label>
+                                        <input
+                                            type="number"
+                                            step="0.0001"
+                                            value={config.flights?.lon ?? ''}
+                                            onChange={(e) => updateConfig({ flights: { ...config.flights, lon: e.target.value === '' ? undefined : parseFloat(e.target.value) } })}
+                                            placeholder="z.B. 6.7735"
+                                            className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Umkreis (km)</label>
+                                        <input
+                                            type="number"
+                                            min={5}
+                                            max={400}
+                                            value={config.flights?.radiusKm ?? 60}
+                                            onChange={(e) => updateConfig({ flights: { ...config.flights, radiusKm: parseInt(e.target.value, 10) || 60 } })}
+                                            className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Aktualisierung (Sek.)</label>
+                                        <input
+                                            type="number"
+                                            min={10}
+                                            max={300}
+                                            value={config.flights?.refreshSeconds ?? 20}
+                                            onChange={(e) => updateConfig({ flights: { ...config.flights, refreshSeconds: parseInt(e.target.value, 10) || 20 } })}
+                                            className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500"
+                                        />
+                                    </div>
+                                    <div className="col-span-2">
+                                        <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Datenquelle</label>
+                                        <select
+                                            value={config.flights?.source || 'adsb.lol'}
+                                            onChange={(e) => updateConfig({ flights: { ...config.flights, source: e.target.value } })}
+                                            className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500"
+                                        >
+                                            <option value="adsb.lol">adsb.lol (Standard)</option>
+                                            <option value="adsb.fi">adsb.fi</option>
+                                            <option value="airplanes.live">airplanes.live (nur für Feeder)</option>
+                                        </select>
+                                        <p className="text-xs text-slate-500 mt-1">Fällt die gewählte Quelle aus, werden die anderen automatisch genutzt (gilt auch für die Militärluftlage im Lage-Index).</p>
+                                    </div>
+                                    <div className="col-span-2">
+                                        <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">adsb.lol-API-Schlüssel (optional – ohne Schlüssel ca. 500 Abrufe pro Tag)</label>
+                                        <input
+                                            type="password"
+                                            autoComplete="off"
+                                            defaultValue={config.flights?.adsbLolKey || ''}
+                                            onBlur={(e) => updateConfig({ flights: { ...config.flights, adsbLolKey: e.target.value.trim() || undefined } })}
+                                            placeholder="leer = ohne Schlüssel"
+                                            className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                )}
+
+                {activeTab === 'dienste' && serviceSub === 'drucker' && (
+                    <PrinterAdmin />
+                )}
+
+                {activeTab === 'dienste' && serviceSub === 'notion' && (
+                    <section>
+                        <div>
+                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Notion Integration</h3>
+                            <div className="widget-card bg-white/40 dark:bg-slate-900/40 rounded-lg border border-slate-300/50 dark:border-slate-700/50 p-6 space-y-4">
+                                <div>
+                                    <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Notion Integration Token</label>
+                                    <input
+                                        type="password"
+                                        value={config.notionKey || ''}
+                                        onChange={(e) => updateConfig({ notionKey: e.target.value })}
+                                        placeholder="secret_..."
+                                        className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500 font-mono text-sm"
+                                    />
+                                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Erstellen Sie einen Token unter <a href="https://www.notion.so/my-integrations" target="_blank" className="text-blue-400 hover:underline">my-integrations</a>.</p>
+                                </div>
+                                <div>
+                                    <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Database ID</label>
+                                    <input
+                                        type="text"
+                                        value={config.notionDatabaseId || ''}
+                                        onChange={(e) => updateConfig({ notionDatabaseId: e.target.value })}
+                                        placeholder="32-stellige ID aus der URL"
+                                        className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500 font-mono text-sm"
+                                    />
+                                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Die ID der Datenbank, die Ihre Notizen enthält.</p>
+                                </div>
+                                <div>
+                                    <label className="block text-sm text-slate-500 dark:text-slate-400 mb-1">Aktualisierungsintervall (Minuten)</label>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        max="60"
+                                        value={config.notionRefreshInterval || 5}
+                                        onChange={(e) => updateConfig({ notionRefreshInterval: parseInt(e.target.value) || 5 })}
+                                        className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-4 py-2 w-full focus:outline-none focus:border-blue-500 w-24"
+                                    />
+                                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Wie oft sollen neue Notizen geladen werden?</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                )}
+
+                {/* 7. SYSTEM */}
+                {activeTab === 'system' && (
+                    <div className="space-y-8">
                             <section className="bg-slate-200/30 dark:bg-slate-800/30 p-6 rounded-xl border border-slate-300 dark:border-slate-700">
                                 <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
                                     <Shield className="w-5 h-5 text-blue-400" />
@@ -2215,9 +1988,142 @@ const AdminSettings: React.FC = () => {
                                 </div>
                             </section>
                             <DeviceList />
+
+                    <section>
+                        <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Backup & Wiederherstellung</h3>
+                        {/* ... backup content ... */}
+                        <div className="widget-card bg-white/40 dark:bg-slate-900/40 rounded-lg border border-slate-300/50 dark:border-slate-700/50 p-6 space-y-6">
+                            <div>
+                                <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-2">Exportieren</h4>
+                                <p className="text-sm text-slate-400 dark:text-slate-500 mb-3">Lade die aktuelle Konfiguration als JSON-Datei herunter.</p>
+                                <button
+                                    onClick={handleExport}
+                                    className="flex items-center space-x-2 bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-4 py-2 rounded-lg hover:bg-slate-300 dark:hover:bg-slate-700 transition"
+                                >
+                                    <Download className="w-5 h-5 text-blue-400" />
+                                    <span>Einstellungen exportieren</span>
+                                </button>
+                            </div>
+
+                            <div className="border-t border-slate-300/50 dark:border-slate-700/50 pt-6">
+                                <h4 className="font-bold text-slate-700 dark:text-slate-200 mb-2">Importieren</h4>
+                                <p className="text-sm text-slate-400 dark:text-slate-500 mb-3">Stellen Sie eine zuvor gesicherte Konfiguration wieder her.</p>
+                                <label className="flex items-center space-x-2 bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-4 py-2 rounded-lg hover:bg-slate-300 dark:hover:bg-slate-700 transition cursor-pointer w-fit">
+                                    <Upload className="w-5 h-5 text-green-400" />
+                                    <span>Einstellungen importieren</span>
+                                    <input type="file" accept=".json" onChange={handleImport} className="hidden" />
+                                </label>
+                            </div>
                         </div>
-                    )
-                }
+                    </section>
+
+                        <section>
+                            <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4 flex items-center gap-2">
+                                <Server className="w-6 h-6" /> System Wartung
+                            </h3>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                {/* 1. Page Refresh */}
+                                <div className="widget-card bg-white/40 dark:bg-slate-900/40 p-6 rounded-xl border border-slate-300/50 dark:border-slate-700/50 flex flex-col items-start hover:border-blue-500/50 transition">
+                                    <div className="bg-blue-500/20 p-3 rounded-lg text-blue-400 mb-4">
+                                        <RefreshCw className="w-8 h-8" />
+                                    </div>
+                                    <h4 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Seite aktualisieren</h4>
+                                    <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 flex-grow">
+                                        Lädt die aktuelle Seite im Browser neu. Behebt meistens Darstellungsfehler.
+                                    </p>
+                                    <button
+                                        onClick={handleRefresh}
+                                        className="w-full py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-900 dark:text-white rounded-lg font-medium transition border border-slate-400 dark:border-slate-600"
+                                    >
+                                        Neu laden
+                                    </button>
+                                </div>
+
+                                {/* 1b. Keyboard Toggle */}
+                                <div className={`widget-card p-6 rounded-xl border flex flex-col items-start transition ${isKeyboardActive ? 'bg-blue-900/40 border-blue-500/50' : 'bg-white/40 dark:bg-slate-900/40 border-slate-300/50 dark:border-slate-700/50 hover:border-blue-500/50'}`}>
+                                    <div className={`p-3 rounded-lg mb-4 ${isKeyboardActive ? 'bg-blue-500 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400'}`}>
+                                        <Keyboard className="w-8 h-8" />
+                                    </div>
+                                    <h4 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Bildschirmtastatur</h4>
+                                    <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 flex-grow">
+                                        Aktiviert eine virtuelle Tastatur auf allen Dashboards. Wird beim Sperren automatisch deaktiviert.
+                                    </p>
+                                    <button
+                                        onClick={toggleKeyboard}
+                                        className={`w-full py-2 rounded-lg font-bold transition ${isKeyboardActive ? 'bg-blue-600 hover:bg-blue-500 text-white' : 'bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-900 dark:text-white border border-slate-400 dark:border-slate-600'}`}
+                                    >
+                                        {isKeyboardActive ? 'Deaktivieren' : 'Aktivieren'}
+                                    </button>
+                                </div>
+
+                                {/* 2. Reload Content */}
+                                <div className="widget-card bg-white/40 dark:bg-slate-900/40 p-6 rounded-xl border border-slate-300/50 dark:border-slate-700/50 flex flex-col items-start hover:border-yellow-500/50 transition">
+                                    <div className="bg-yellow-500/20 p-3 rounded-lg text-yellow-400 mb-4">
+                                        <Database className="w-8 h-8" />
+                                    </div>
+                                    <h4 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Inhalte neuziehen</h4>
+                                    <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 flex-grow">
+                                        Leert den Server-Cache (Google, Notion) und lädt die Seite neu, um frische Daten zu erzwingen.
+                                    </p>
+                                    <button
+                                        onClick={handleReloadContent}
+                                        className="w-full py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-900 dark:text-white rounded-lg font-medium transition border border-slate-400 dark:border-slate-600"
+                                    >
+                                        Cache leeren & Laden
+                                    </button>
+                                </div>
+
+                                {/* 3. Git Pull */}
+                                <div className="widget-card bg-white/40 dark:bg-slate-900/40 p-6 rounded-xl border border-slate-300/50 dark:border-slate-700/50 flex flex-col items-start hover:border-green-500/50 transition">
+                                    <div className="bg-green-500/20 p-3 rounded-lg text-green-400 mb-4">
+                                        <GitBranch className="w-8 h-8" />
+                                    </div>
+                                    <h4 className="text-lg font-bold text-slate-900 dark:text-white mb-2">System Update</h4>
+                                    <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 flex-grow">
+                                        Führt `git pull` aus, um die neueste Version vom Server zu laden und startet neu.
+                                    </p>
+                                    <button
+                                        onClick={handleSystemUpdate}
+                                        className="w-full py-2 bg-green-600 hover:bg-green-500 text-white rounded-lg font-bold transition shadow-lg shadow-green-900/20"
+                                    >
+                                        Update starten
+                                    </button>
+                                </div>
+
+                                {/* 4. Album Cache Reset */}
+                                <div className="widget-card bg-white/40 dark:bg-slate-900/40 p-6 rounded-xl border border-slate-300/50 dark:border-slate-700/50 flex flex-col items-start hover:border-purple-500/50 transition">
+                                    <div className="bg-purple-500/20 p-3 rounded-lg text-purple-400 mb-4">
+                                        <Image className="w-8 h-8" />
+                                    </div>
+                                    <h4 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Album-Cache leeren</h4>
+                                    <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 flex-grow">
+                                        Leert den Server-Cache der iCloud-Album-Fotos. Beim nächsten Screensaver-Start werden frische Bilder geladen.
+                                    </p>
+                                    <button
+                                        onClick={async () => {
+                                            try {
+                                                const res = await fetch(`${getApiUrl()}/api/icloud/album/refresh`, {
+                                                    method: 'POST',
+                                                    headers: { 'x-device-id': deviceId }
+                                                });
+                                                if (res.ok) {
+                                                    alert('Album-Cache wurde geleert.');
+                                                } else {
+                                                    alert('Fehler beim Leeren des Caches.');
+                                                }
+                                            } catch {
+                                                alert('Server nicht erreichbar.');
+                                            }
+                                        }}
+                                        className="w-full py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-900 dark:text-white rounded-lg font-medium transition border border-slate-400 dark:border-slate-600"
+                                    >
+                                        Cache leeren
+                                    </button>
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                )}
             </div >
 
             <div className="mt-auto pt-8 flex justify-end">

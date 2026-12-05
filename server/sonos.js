@@ -143,40 +143,6 @@ async function getSpeakerState(ip) {
     return { ip, state, volume, muted, currentTrack };
 }
 
-// Play Spotify content on a Sonos speaker.
-// Spotify URIs (spotify:track:/spotify:playlist:/spotify:album:...) must be
-// passed to the sonos library as STRINGS so it runs GenerateMetadata and
-// converts them into the x-sonos-spotify / x-rincon-cpcontainer URIs plus the
-// required DIDL-Lite metadata. Passing an object with empty metadata (as the
-// generic addToQueue helper does) makes playback fail silently.
-async function playSpotify(ip, { uri, uris, contextUri } = {}) {
-    const sonos = getSpeaker(ip);
-
-    // Playlist / album / artist container: queue the container and play it.
-    if (contextUri) {
-        await sonos.flush();
-        await sonos.queue(contextUri);
-        await sonos.selectQueue();
-        return sonos.play();
-    }
-
-    const list = (uris && uris.length) ? uris : (uri ? [uri] : []);
-
-    // No URI -> resume current playback.
-    if (list.length === 0) {
-        return sonos.play();
-    }
-
-    // Replace the queue with the requested track(s) and start from the top.
-    await sonos.flush();
-    for (const u of list) {
-        await sonos.queue(u);
-    }
-    await sonos.selectQueue();
-    await sonos.selectTrack(1);
-    return sonos.play();
-}
-
 // Transport controls
 async function play(ip, uri) {
     const sonos = getSpeaker(ip);
@@ -427,7 +393,6 @@ export default {
     runDiscovery,
     getSpeakersWithState,
     getSpeakerState,
-    playSpotify,
     play,
     pause,
     stop,
