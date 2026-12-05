@@ -269,32 +269,6 @@ export async function cloudKitResolveShortGUID(shortGUID, { shouldFetchRootRecor
     return data;
 }
 
-// Known CPLAsset derivative fields ordered from largest to smallest.
-const DERIVATIVE_FIELDS = [
-    'resOriginalRes',
-    'resJPEGFullRes',
-    'resVidFullRes',
-    'resJPEGLargeRes',
-    'resJPEGMedRes',
-    'resJPEGThumbRes'
-];
-
-function pickDownloadUrl(fields) {
-    if (!fields) return null;
-    for (const key of DERIVATIVE_FIELDS) {
-        const field = fields[key];
-        const v = field?.value;
-        if (v && typeof v === 'object' && v.downloadURL && !v.downloadURL.startsWith('data:')) {
-            return {
-                url: v.downloadURL,
-                width: parseInt(fields.resOriginalWidth?.value ?? fields[`${key}Width`]?.value ?? 0, 10) || 0,
-                height: parseInt(fields.resOriginalHeight?.value ?? fields[`${key}Height`]?.value ?? 0, 10) || 0
-            };
-        }
-    }
-    return null;
-}
-
 /**
  * Recursively walk a CloudKit response and collect every downloadURL we
  * can find. Handles both the classic iCloud Shared Album schema (CPLAsset
@@ -337,25 +311,163 @@ function walkDownloadUrls(node, path = '', sink = []) {
 
 /**
  * Extract photos from ANY CloudKit response (resolve, query, or lookup).
- * Works for both the legacy CPLAsset derivative-field schema and the
- * arbitrary nested-asset schema used by the new CMM shared photo streams.
+ *
+ * Preferred path: walk `records[]` and build exactly ONE photo per asset.
+ * A photo in a shared album shows up as a CPLMaster (original upload) and
+ * often an additional CPLAsset (edits / adjustments) pointing at it via
+ * `masterRef`. Each of those records carries several derivatives
+ * (original, full-res JPEG, medium, thumbnail, Live-Photo video …).
+ *
+ * The old "collect every downloadURL" approach turned each of those
+ * derivatives into its own slide. That produced duplicates (thumb + full +
+ * original of the same picture), HEIC originals and Live-Photo .mov files
+ * the kiosk browser cannot render (blank slides), and pushed the real
+ * album photos out of rotation — the screensaver "didn't show all photos".
+ *
+ * Falls back to the generic URL walk for unknown schemas.
  */
 export function extractPhotosFromCloudKitResolve(data) {
-    const found = walkDownloadUrls(data);
-    // De-duplicate by URL (the same asset often appears in multiple
-    // derivatives — thumb, medium, full-res — and we only want one per photo).
+    const fromRecords = extractPhotosFromRecords(collectRecords(data));
+    if (fromRecords.length) return fromRecords;
+    return extractPhotosByUrlWalk(data);
+}
+
+// Image derivatives in order of preference. Full-res JPEG first: same
+// picture as the original but always browser-renderable and much smaller
+// than a 48 MP original.
+const IMAGE_DERIVATIVES = [
+    'resJPEGFullRes',
+    'resJPEGLargeRes',
+    'resOriginalRes',
+    'resJPEGMedRes',
+    'resJPEGThumbRes'
+];
+const BROWSER_IMAGE_TYPE = /jpe?g|png|gif|webp/i;
+const VIDEO_TYPE = /movie|video|mpeg|quicktime|mp4|m4v|avi/i;
+
+function fieldValue(fields, key) {
+    const v = fields?.[key]?.value;
+    return v === undefined || v === null ? undefined : v;
+}
+
+function fileTypeOf(fields, key) {
+    // CloudKit names the type field after the derivative, e.g.
+    // resOriginalRes -> resOriginalFileType, resJPEGFullRes -> resJPEGFullFileType.
+    const base = key.replace(/Res$/, '');
+    return String(fieldValue(fields, `${base}FileType`) || '');
+}
+
+/** Picks the best browser-renderable image derivative of one record. */
+export function pickImageDerivative(fields) {
+    if (!fields) return null;
+    for (const key of IMAGE_DERIVATIVES) {
+        const v = fieldValue(fields, key);
+        if (!v || typeof v !== 'object' || typeof v.downloadURL !== 'string') continue;
+        if (!v.downloadURL.startsWith('http')) continue;
+        const type = fileTypeOf(fields, key);
+        if (key === 'resOriginalRes') {
+            // HEIC / RAW / video originals can't be shown in Chromium.
+            const t = type || String(fieldValue(fields, 'itemType') || '');
+            if (!BROWSER_IMAGE_TYPE.test(t)) continue;
+        } else if (type && !BROWSER_IMAGE_TYPE.test(type)) {
+            continue;
+        }
+        const base = key.replace(/Res$/, '');
+        return {
+            url: v.downloadURL.replace('${f}', 'photo.jpg'),
+            width: parseInt(fieldValue(fields, `${base}Width`) ?? 0, 10) || 0,
+            height: parseInt(fieldValue(fields, `${base}Height`) ?? 0, 10) || 0,
+            derivative: key
+        };
+    }
+    return null;
+}
+
+function isVideoRecord(fields) {
+    const t = String(fieldValue(fields, 'itemType') || fieldValue(fields, 'resOriginalFileType') || '');
+    return VIDEO_TYPE.test(t);
+}
+
+/** Collects every record object from a CloudKit envelope (query or resolve). */
+export function collectRecords(data, sink = []) {
+    if (!data || typeof data !== 'object') return sink;
+    if (Array.isArray(data.records)) sink.push(...data.records);
+    if (Array.isArray(data.results)) {
+        for (const r of data.results) {
+            if (r?.rootRecord) sink.push(r.rootRecord);
+            if (Array.isArray(r?.otherRecords)) sink.push(...r.otherRecords);
+            if (Array.isArray(r?.records)) sink.push(...r.records);
+        }
+    }
+    return sink;
+}
+
+/**
+ * One photo per master. An edited CPLAsset wins over its master, an
+ * unedited asset falls back to the master's derivatives. Records that only
+ * carry videos are skipped.
+ */
+export function extractPhotosFromRecords(records) {
+    const masters = new Map();  // recordName -> record
+    const assets = new Map();   // masterName -> asset record
+    const others = [];
+    const seenRecord = new Set();
+
+    for (const rec of records || []) {
+        if (!rec?.fields || !rec.recordName || seenRecord.has(rec.recordName)) continue;
+        seenRecord.add(rec.recordName);
+        if (rec.recordType === 'CPLMaster') {
+            masters.set(rec.recordName, rec);
+        } else if (rec.recordType === 'CPLAsset') {
+            const masterName = fieldValue(rec.fields, 'masterRef')?.recordName || rec.recordName;
+            assets.set(masterName, rec);
+        } else if (rec.recordType !== 'CMMRoot') {
+            others.push(rec);
+        }
+    }
+
+    const photos = [];
+    const seenUrl = new Set();
+    const push = (id, pick) => {
+        if (!pick) return;
+        const key = pick.url.split('?')[0];
+        if (seenUrl.has(key)) return;
+        seenUrl.add(key);
+        photos.push({ id, url: pick.url, width: pick.width, height: pick.height, caption: '' });
+    };
+
+    const masterNames = new Set([...masters.keys(), ...assets.keys()]);
+    for (const name of masterNames) {
+        const master = masters.get(name);
+        const asset = assets.get(name);
+        if (master && isVideoRecord(master.fields)) continue;
+        if (asset && fieldValue(asset.fields, 'isHidden') === 1) continue;
+        push(name, pickImageDerivative(asset?.fields) || pickImageDerivative(master?.fields));
+    }
+
+    for (const rec of others) {
+        if (isVideoRecord(rec.fields)) continue;
+        push(rec.recordName, pickImageDerivative(rec.fields));
+    }
+    return photos;
+}
+
+/**
+ * Generic fallback for unknown schemas: collect every downloadURL, but
+ * skip video derivatives (Live-Photo .mov etc.).
+ */
+function extractPhotosByUrlWalk(data) {
+    const found = walkDownloadUrls(data).filter(item => !/vid/i.test(item.path));
     const seen = new Set();
     const photos = [];
-    // Sort by size descending so we pick the largest derivative first.
     found.sort((a, b) => (b.size || 0) - (a.size || 0));
     for (const item of found) {
-        // Strip query string when de-duping since Apple signs every URL.
         const key = item.url.split('?')[0];
         if (seen.has(key)) continue;
         seen.add(key);
         photos.push({
-            id: `${photos.length}`,
-            url: item.url,
+            id: key,
+            url: item.url.replace('${f}', 'photo.jpg'),
             width: 0,
             height: 0,
             caption: '',
@@ -418,33 +530,30 @@ export async function cloudKitQueryCMMAssets(resolveResult, { jar = null, anonym
         : [primaryScope, 'public'];
 
     const attempts = [];
-    const seenUrls = new Set();
-    const collectedPhotos = [];
-
-    const addPhotos = (photos, label) => {
-        let added = 0;
-        for (const p of photos) {
-            const key = p.url.split('?')[0];
-            if (seenUrls.has(key)) continue;
-            seenUrls.add(key);
-            collectedPhotos.push({ ...p, id: String(collectedPhotos.length), _label: label });
-            added++;
-        }
-        return added;
+    // Records are collected across all pages first and converted to photos
+    // once at the end: a CPLAsset and its CPLMaster can land on different
+    // pages, and we want exactly one slide per picture.
+    const collectedRecords = [];
+    const looseData = [];
+    let collectedPhotos = [];
+    const rebuild = () => {
+        collectedPhotos = extractPhotosFromCloudKitResolve({ records: collectedRecords, _loose: looseData });
+        return collectedPhotos;
     };
 
     // Helper: run a query and record the outcome.
     const attempt = async (label, options) => {
         try {
             const { res, data } = await runOneQuery(options);
-            const photos = extractPhotosFromCloudKitResolve(data);
-            const added = addPhotos(photos, label);
+            const records = Array.isArray(data?.records) ? data.records : [];
+            if (res.ok) {
+                collectedRecords.push(...records);
+                if (!records.length) looseData.push(data);
+            }
             attempts.push({
                 strategy: label,
                 status: res.status,
                 ok: res.ok,
-                photoCount: photos.length,
-                added,
                 recordCount: Array.isArray(data?.records) ? data.records.length : 0,
                 continuationMarker: data?.continuationMarker || null,
                 error: res.ok ? undefined : (data?.serverErrorCode || data?.reason || JSON.stringify(data).slice(0, 120))
@@ -479,7 +588,7 @@ export async function cloudKitQueryCMMAssets(resolveResult, { jar = null, anonym
         await paginate(`zoneWide/${scope}`, {
             zoneID, scope, zoneWide: true, jar, anonymousAccess
         });
-        if (collectedPhotos.length) {
+        if (rebuild().length) {
             return { ok: true, recordType: 'zoneWide', photos: collectedPhotos, attempts };
         }
     }
@@ -492,7 +601,7 @@ export async function cloudKitQueryCMMAssets(resolveResult, { jar = null, anonym
                 zoneID, scope, recordType, jar, anonymousAccess
             });
         }
-        if (collectedPhotos.length) {
+        if (rebuild().length) {
             return { ok: true, recordType: 'typed-mix', photos: collectedPhotos, attempts };
         }
     }

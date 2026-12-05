@@ -17,7 +17,10 @@
 
 import { cloudKitResolveShortGUID, extractPhotosFromCloudKitResolve, cloudKitQueryCMMAssets, anonymousAccessFromResolve, CKJar, warmUpSession } from './cloudkit.js';
 
-const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+// Signed asset URLs expire after roughly an hour. The dashboard re-fetches
+// every 20 minutes, so a 15-minute cache keeps every URL it gets well
+// inside that window.
+const CACHE_TTL_MS = 15 * 60 * 1000;
 const cache = new Map(); // token -> { ts, photos }
 
 function extractToken(input) {
@@ -348,12 +351,19 @@ async function fetchAssetUrls(host, token, photoGuids) {
     return merged;
 }
 
-function buildPhotoList(stream, assets) {
+export function buildPhotoList(stream, assets) {
     const photos = [];
     for (const photo of stream.photos || []) {
         const derivatives = photo.derivatives || {};
+        // Videos: only their poster frame is usable in an <img>. Their other
+        // derivatives (720p, 360p …) are movie files and would show up as
+        // blank slides.
+        const isVideo = photo.mediaAssetType === 'video';
+        const usableKeys = Object.keys(derivatives).filter(k =>
+            isVideo ? k === 'PosterFrame' : !/^\d+p$/i.test(k)
+        );
         // Pick the largest derivative we have a checksum for.
-        const sortedKeys = Object.keys(derivatives).sort((a, b) => {
+        const sortedKeys = usableKeys.sort((a, b) => {
             const wa = parseInt(derivatives[a].width || '0', 10);
             const wb = parseInt(derivatives[b].width || '0', 10);
             return wb - wa;

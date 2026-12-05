@@ -60,6 +60,36 @@ function pickTransition(setting: string | undefined): TransitionType {
     return TRANSITION_TYPES[Math.floor(Math.random() * TRANSITION_TYPES.length)];
 }
 
+function shuffle<T>(input: T[]): T[] {
+    const arr = [...input];
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
+
+/** Resolves true once the image is downloaded and decoded, false on error/timeout. */
+function preload(url: string, timeoutMs = 30000): Promise<boolean> {
+    return new Promise(resolve => {
+        const img = new Image();
+        let done = false;
+        const finish = (ok: boolean) => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            resolve(ok);
+        };
+        const timer = setTimeout(() => finish(false), timeoutMs);
+        img.onload = () => {
+            if (img.decode) img.decode().then(() => finish(true), () => finish(true));
+            else finish(true);
+        };
+        img.onerror = () => finish(false);
+        img.src = url;
+    });
+}
+
 export type ScreensaverMode = 'clock' | 'photos';
 
 interface Props {
@@ -107,18 +137,27 @@ export const Screensaver: React.FC<Props> = ({ active, mode, onDismiss }) => {
     }, [active, deviceId]);
 
     // Photo slideshow state
-    const [photos, setPhotos] = useState<IcloudPhoto[]>([]);
+    const [photoCount, setPhotoCount] = useState(0);
     const [photoError, setPhotoError] = useState<string | null>(null);
-    const photoOrderRef = useRef<number[]>([]);
+    // Current album, keyed by stable photo id. Refreshes only swap in new
+    // (re-signed) URLs; the play order survives so every photo gets its turn.
+    const photosByIdRef = useRef<Map<string, IcloudPhoto>>(new Map());
+    const playOrderRef = useRef<string[]>([]);
+    const playPosRef = useRef(0);
+    // Photos whose URL failed to load; skipped until the next album refresh.
+    const failedRef = useRef<Set<string>>(new Set());
+    const busyRef = useRef(false);
+    const transitionSettingRef = useRef(config.screensaver?.photoTransition);
+    transitionSettingRef.current = config.screensaver?.photoTransition;
 
     // A/B swap state for transitions
     const [slotA, setSlotA] = useState<IcloudPhoto | null>(null);
     const [slotB, setSlotB] = useState<IcloudPhoto | null>(null);
     const [activeSlot, setActiveSlot] = useState<'a' | 'b'>('a');
+    const activeSlotRef = useRef<'a' | 'b'>('a');
+    const currentIdRef = useRef<string | null>(null);
     const [transition, setTransition] = useState<TransitionType>('crossfade');
     const [animating, setAnimating] = useState(false);
-    const orderIndexRef = useRef(0);
-    const isFirstPhoto = useRef(true);
 
     // Clock Tick
     useEffect(() => {
@@ -156,15 +195,71 @@ export const Screensaver: React.FC<Props> = ({ active, mode, onDismiss }) => {
         fetchWeather();
     }, [active, mode, config.weatherLocation]);
 
-    // Helper: build a shuffled play order for the slideshow
-    const reshuffle = useCallback((count: number) => {
-        const arr = Array.from({ length: count }, (_, i) => i);
-        for (let i = arr.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [arr[i], arr[j]] = [arr[j], arr[i]];
+    // Next photo in the shuffled play order. A new round starts only after
+    // every photo was shown once.
+    const nextPhoto = useCallback((): IcloudPhoto | null => {
+        const byId = photosByIdRef.current;
+        const usable = () => [...byId.keys()].filter(id => !failedRef.current.has(id));
+        for (let guard = 0; guard <= byId.size + 1; guard++) {
+            if (playPosRef.current >= playOrderRef.current.length) {
+                const ids = shuffle(usable());
+                if (!ids.length) return null;
+                // Don't open the new round with the photo that is on screen.
+                if (ids.length > 1 && ids[0] === currentIdRef.current) {
+                    [ids[0], ids[ids.length - 1]] = [ids[ids.length - 1], ids[0]];
+                }
+                playOrderRef.current = ids;
+                playPosRef.current = 0;
+            }
+            const id = playOrderRef.current[playPosRef.current++];
+            const photo = byId.get(id);
+            if (photo && !failedRef.current.has(id)) return photo;
         }
-        photoOrderRef.current = arr;
+        return null;
     }, []);
+
+    // Load the next photo in the background and only switch once it is
+    // decoded, so a slow or broken URL never ends up as a black slide.
+    const showNext = useCallback(async (withTransition: boolean) => {
+        if (busyRef.current) return;
+        busyRef.current = true;
+        try {
+            for (let tries = 0; tries < 5; tries++) {
+                const photo = nextPhoto();
+                if (!photo) return;
+                const ok = await preload(photo.url);
+                if (!ok) {
+                    failedRef.current.add(photo.id);
+                    continue;
+                }
+                currentIdRef.current = photo.id;
+                if (!withTransition) {
+                    setSlotA(photo);
+                    setSlotB(null);
+                    activeSlotRef.current = 'a';
+                    setActiveSlot('a');
+                    setAnimating(false);
+                    return;
+                }
+                setTransition(pickTransition(transitionSettingRef.current));
+                setAnimating(true);
+                if (activeSlotRef.current === 'a') {
+                    setSlotB(photo);
+                    activeSlotRef.current = 'b';
+                    setActiveSlot('b');
+                } else {
+                    setSlotA(photo);
+                    activeSlotRef.current = 'a';
+                    setActiveSlot('a');
+                }
+                // Clear animating flag after the longest animation duration (1.5s)
+                setTimeout(() => setAnimating(false), 1600);
+                return;
+            }
+        } finally {
+            busyRef.current = false;
+        }
+    }, [nextPhoto]);
 
     // Fetch photos when entering photo mode
     useEffect(() => {
@@ -189,11 +284,26 @@ export const Screensaver: React.FC<Props> = ({ active, mode, onDismiss }) => {
                 const data = await res.json();
                 if (cancelled) return;
                 const list: IcloudPhoto[] = data.photos || [];
-                setPhotos(list);
+                const isFirstLoad = photosByIdRef.current.size === 0;
+                const byId = new Map<string, IcloudPhoto>();
+                for (const p of list) byId.set(p.id, p);
+                photosByIdRef.current = byId;
+                // Fresh URLs: give previously failed photos another chance.
+                failedRef.current = new Set();
+                // New photos join the rest of the current round at random
+                // positions; removed ones are skipped by nextPhoto().
+                const known = new Set(playOrderRef.current);
+                const added = list.map(p => p.id).filter(id => !known.has(id));
+                if (added.length && !isFirstLoad) {
+                    const rest = playOrderRef.current.slice(playPosRef.current);
+                    playOrderRef.current = [
+                        ...playOrderRef.current.slice(0, playPosRef.current),
+                        ...shuffle([...rest, ...added])
+                    ];
+                }
+                setPhotoCount(list.length);
                 setPhotoError(list.length ? null : 'Keine Fotos im Album');
-                reshuffle(list.length);
-                orderIndexRef.current = 0;
-                isFirstPhoto.current = true;
+                if (isFirstLoad && list.length) showNext(false);
             } catch (e) {
                 if (cancelled) return;
                 console.error('iCloud album load failed', e);
@@ -202,67 +312,42 @@ export const Screensaver: React.FC<Props> = ({ active, mode, onDismiss }) => {
         };
         load();
 
-        // Re-fetch every 25 minutes so the signed URLs (≈1h TTL) stay fresh.
-        const refresh = setInterval(load, 25 * 60 * 1000);
+        // Re-fetch every 20 minutes so the signed URLs (≈1h TTL) stay fresh.
+        const refresh = setInterval(load, 20 * 60 * 1000);
         return () => {
             cancelled = true;
             clearInterval(refresh);
         };
-    }, [active, mode, config.screensaver?.photoAlbumUrl, deviceId, reshuffle]);
-
-    // Show first photo immediately when photos load
-    useEffect(() => {
-        if (photos.length > 0 && isFirstPhoto.current) {
-            isFirstPhoto.current = false;
-            const firstIdx = photoOrderRef.current[0] ?? 0;
-            setSlotA(photos[firstIdx]);
-            setSlotB(null);
-            setActiveSlot('a');
-            setAnimating(false);
-            orderIndexRef.current = 1;
-        }
-    }, [photos]);
+    }, [active, mode, config.screensaver?.photoAlbumUrl, deviceId, showNext]);
 
     // Slideshow tick — advance with transition
     useEffect(() => {
-        if (!active || mode !== 'photos' || photos.length < 2) return;
+        if (!active || mode !== 'photos' || photoCount < 2) return;
         const intervalSec = Math.max(3, config.screensaver?.photoIntervalSeconds || 10);
-        const timer = setInterval(() => {
-            let idx = orderIndexRef.current;
-            if (idx >= photoOrderRef.current.length) {
-                reshuffle(photos.length);
-                idx = 0;
-            }
-            const nextPhoto = photos[photoOrderRef.current[idx] ?? 0];
-            orderIndexRef.current = idx + 1;
-
-            const effect = pickTransition(config.screensaver?.photoTransition);
-            setTransition(effect);
-            setAnimating(true);
-
-            if (activeSlot === 'a') {
-                setSlotB(nextPhoto);
-                setActiveSlot('b');
-            } else {
-                setSlotA(nextPhoto);
-                setActiveSlot('a');
-            }
-
-            // Clear animating flag after the longest animation duration (1.5s)
-            setTimeout(() => setAnimating(false), 1600);
-        }, intervalSec * 1000);
+        const timer = setInterval(() => showNext(true), intervalSec * 1000);
         return () => clearInterval(timer);
-    }, [active, mode, photos, activeSlot, config.screensaver?.photoIntervalSeconds, config.screensaver?.photoTransition, reshuffle]);
+    }, [active, mode, photoCount, config.screensaver?.photoIntervalSeconds, showNext]);
+
+    // A photo on screen that fails after all (e.g. URL expired): skip it.
+    const handleImgError = useCallback((photo: IcloudPhoto) => {
+        failedRef.current.add(photo.id);
+        if (photo.id === currentIdRef.current) showNext(true);
+    }, [showNext]);
 
     // Reset state when screensaver deactivates
     useEffect(() => {
         if (!active) {
             setSlotA(null);
             setSlotB(null);
+            activeSlotRef.current = 'a';
             setActiveSlot('a');
             setAnimating(false);
-            isFirstPhoto.current = true;
-            orderIndexRef.current = 0;
+            currentIdRef.current = null;
+            photosByIdRef.current = new Map();
+            playOrderRef.current = [];
+            playPosRef.current = 0;
+            failedRef.current = new Set();
+            setPhotoCount(0);
         }
     }, [active]);
 
@@ -295,6 +380,7 @@ export const Screensaver: React.FC<Props> = ({ active, mode, onDismiss }) => {
                                     : 'opacity-0'
                         }`}
                         style={{ zIndex: activeSlot === 'a' ? 2 : 1 }}
+                        onError={() => handleImgError(slotA)}
                         draggable={false}
                     />
                 )}
@@ -315,6 +401,7 @@ export const Screensaver: React.FC<Props> = ({ active, mode, onDismiss }) => {
                                     : 'opacity-0'
                         }`}
                         style={{ zIndex: activeSlot === 'b' ? 2 : 1 }}
+                        onError={() => handleImgError(slotB)}
                         draggable={false}
                     />
                 )}
