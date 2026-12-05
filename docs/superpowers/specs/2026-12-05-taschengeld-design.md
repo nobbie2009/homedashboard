@@ -53,6 +53,10 @@ Nobbie hat Weg 1 gewählt, für Eltern und Kinder.
 
 ### Taschengeld-App (taschengeld)
 
+Wird vom Taschengeld-App-Thread im Repo `taschengeld` gebaut und ausgerollt (Absprache 05.12.2026),
+nicht in diesem Plan. Eltern-PIN-Anmeldung nur aus dem Heimnetz (192.168.178.0/24); dafür setzt
+nginx des Dashboards `X-Forwarded-For $remote_addr`.
+
 - **Unter Unterpfad lauffähig:** Web-App nutzt relative Pfade (Vite `base: './'`,
   API-Aufrufe `api/v1/...` relativ, Manifest/Icons/Service-Worker relativ). Direkt unter
   tg.famjahn.de funktioniert alles weiter wie bisher.
