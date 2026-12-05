@@ -3,8 +3,10 @@ import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import {
     Shield, Siren, Lightbulb, LightbulbOff, RefreshCw, X, VideoOff, ChevronLeft, ChevronRight,
-    ChevronUp, ChevronDown, Square, Home, Maximize2, AlertTriangle, Circle, Zap,
+    ChevronUp, ChevronDown, Square, Home, Maximize2, AlertTriangle, Circle, Zap, Pencil, Eye, EyeOff, Check, Info,
 } from 'lucide-react';
+import { useConfig } from '../../contexts/ConfigContext';
+import { useKiosk } from '../../contexts/KioskContext';
 import { useGuardian, GUARDIAN_STYLES } from '../../hooks/useGuardian';
 import {
     useCameraBoard, cameraSnapshotUrl, cameraStreamUrl, BoardCamera, BoardSwitch, ActionRequest, PtzDir, CameraBoardData,
@@ -113,7 +115,8 @@ const CameraTile: React.FC<{
     cam: BoardCamera; deviceId: string; intervalSec: number; ring: string | null;
     lights: BoardSwitch[]; sirens: BoardSwitch[]; lastEvent?: FrigateEvent;
     onOpen: () => void; onSwitch: (sw: BoardSwitch, on: boolean, kind: 'light' | 'siren') => void;
-}> = ({ cam, deviceId, intervalSec, ring, lights, sirens, lastEvent, onOpen, onSwitch }) => {
+    edit?: { onLeft?: () => void; onRight?: () => void; onHide: () => void };
+}> = ({ cam, deviceId, intervalSec, ring, lights, sirens, lastEvent, onOpen, onSwitch, edit }) => {
     // KI-Treffer der letzten 10 Minuten am Bild zeigen
     const recent = lastEvent && lastEvent.start && (lastEvent.active || Date.now() - lastEvent.start < 600000) ? lastEvent : null;
     const [stale, setStale] = React.useState(false);
@@ -147,6 +150,22 @@ const CameraTile: React.FC<{
                     <Maximize2 className="w-4 h-4" />
                 </button>
             </div>
+            {edit && (
+                <div className="absolute inset-0 z-10 bg-black/60 flex items-center justify-center gap-3">
+                    <button disabled={!edit.onLeft} onClick={edit.onLeft} title="Nach vorn"
+                        className="w-14 h-14 rounded-2xl bg-white/15 hover:bg-white/25 disabled:opacity-25 text-white flex items-center justify-center">
+                        <ChevronLeft className="w-8 h-8" />
+                    </button>
+                    <button onClick={edit.onHide} title="Ausblenden"
+                        className="h-14 px-4 rounded-2xl bg-red-600/80 hover:bg-red-600 text-white font-bold flex items-center gap-2">
+                        <EyeOff className="w-6 h-6" /> Ausblenden
+                    </button>
+                    <button disabled={!edit.onRight} onClick={edit.onRight} title="Nach hinten"
+                        className="w-14 h-14 rounded-2xl bg-white/15 hover:bg-white/25 disabled:opacity-25 text-white flex items-center justify-center">
+                        <ChevronRight className="w-8 h-8" />
+                    </button>
+                </div>
+            )}
         </div>
     );
 };
@@ -169,6 +188,21 @@ export const CamerasView: React.FC = () => {
     const { data: frigate } = useFrigate(40);
     const [detail, setDetail] = React.useState<FrigateEvent | null>(null);
     const camEvents = (cam: BoardCamera) => (frigate?.events || []).filter(e => eventMatchesCam(e, cam));
+    const { config, updateConfig } = useConfig();
+    const { isLocked, unlock } = useKiosk();
+    const [editing, setEditing] = React.useState(false);
+    const [unlockAsk, setUnlockAsk] = React.useState(false);
+    const [unlockError, setUnlockError] = React.useState('');
+    const boardCfg = config.cameraBoard || {};
+
+    const saveBoard = async (patch: Partial<NonNullable<typeof config.cameraBoard>>) => {
+        await updateConfig({ cameraBoard: { ...boardCfg, ...patch } });
+        setTimeout(() => reload(true), 300);
+    };
+    const startEdit = () => {
+        if (isLocked) { setUnlockError(''); setUnlockAsk(true); return; }
+        setEditing(true);
+    };
 
     React.useEffect(() => {
         if (!toast) return;
@@ -222,6 +256,17 @@ export const CamerasView: React.FC = () => {
     const camSirens = (id: string) => ctl.sirens.filter(s => s.camera === id);
     const anyLightOn = ctl.lights.some(l => l.state === 'on');
     const cols = cams.length <= 1 ? 'grid-cols-1' : cams.length <= 4 ? 'grid-cols-2' : 'grid-cols-2 xl:grid-cols-3';
+
+    const move = (i: number, dir: -1 | 1) => {
+        const ids = cams.map(c => c.entityId);
+        const j = i + dir;
+        if (j < 0 || j >= ids.length) return;
+        [ids[i], ids[j]] = [ids[j], ids[i]];
+        saveBoard({ order: ids });
+    };
+    const hideCam = (c: BoardCamera) => saveBoard({ hiddenCams: [...new Set([...(boardCfg.hiddenCams || []), c.entityId])] });
+    const showCam = (entityId: string) => saveBoard({ hiddenCams: (boardCfg.hiddenCams || []).filter(id => id !== entityId) });
+    const hiddenCams = data?.hiddenCameras || [];
 
     const allLights = async (on: boolean) => {
         const targets = ctl.lights.filter(l => l.available && (l.state === 'on') !== on);
@@ -297,6 +342,14 @@ export const CamerasView: React.FC = () => {
                 )}
 
                 <button
+                    onClick={() => editing ? setEditing(false) : startEdit()}
+                    className={clsx('hud-btn px-4 flex items-center gap-2 text-sm', editing && 'bg-cyan-500/30 text-white')}
+                    title={editing ? 'Fertig' : 'Kameras anordnen und ausblenden'}
+                >
+                    {editing ? <><Check className="w-5 h-5" /> Fertig</> : <><Pencil className="w-5 h-5" /> Anordnen</>}
+                </button>
+
+                <button
                     onClick={async () => { setBusy(true); try { await Promise.all([reload(true), refreshGuardian()]); } finally { setBusy(false); } }}
                     className="hud-btn px-4"
                     title="Neu laden"
@@ -323,9 +376,36 @@ export const CamerasView: React.FC = () => {
                         {cams.map((c, i) => (
                             <CameraTile key={c.entityId} cam={c} deviceId={deviceId} intervalSec={data?.snapshotSec || 2} ring={ring}
                                 lights={camLights(c.entityId)} sirens={camSirens(c.entityId)} lastEvent={camEvents(c)[0]}
-                                onOpen={() => setOpenIdx(i)} onSwitch={onSwitch} />
+                                onOpen={() => setOpenIdx(i)} onSwitch={onSwitch}
+                                edit={editing ? {
+                                    onLeft: i > 0 ? () => move(i, -1) : undefined,
+                                    onRight: i < cams.length - 1 ? () => move(i, 1) : undefined,
+                                    onHide: () => hideCam(c),
+                                } : undefined} />
                         ))}
                     </div>
+                    {editing && (
+                        <div className="hud-panel mt-3 p-3">
+                            <div className="hud-title mb-2">Ausgeblendete Kameras</div>
+                            {hiddenCams.length === 0
+                                ? <div className="text-sm text-cyan-200/60">Keine. Tippe auf einer Kachel auf „Ausblenden“, um sie hier abzulegen.</div>
+                                : (
+                                    <div className="flex flex-wrap gap-2">
+                                        {hiddenCams.map(h => (
+                                            <button key={h.entityId} onClick={() => showCam(h.entityId)} className="hud-btn px-3 py-2 text-sm flex items-center gap-2">
+                                                <Eye className="w-4 h-4" /> {h.name} einblenden
+                                                {!h.available && <span className="text-[10px] text-amber-300">offline</span>}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            {(boardCfg.order?.length || 0) > 0 && (
+                                <button onClick={() => saveBoard({ order: [] })} className="mt-3 text-xs text-cyan-200/70 underline">
+                                    Reihenfolge zurücksetzen (automatisch sortieren)
+                                </button>
+                            )}
+                        </div>
+                    )}
                     <div className="mt-3">
                         <DetectionStrip data={frigate} cameras={cams} deviceId={deviceId} onSelect={setDetail} />
                     </div>
@@ -350,10 +430,43 @@ export const CamerasView: React.FC = () => {
                                     className={clsx('w-full flex items-center gap-2 px-3 py-3 rounded-xl font-bold text-sm border active:scale-95 disabled:opacity-40',
                                         a.critical ? 'bg-fuchsia-700/80 border-fuchsia-400 text-white hover:bg-fuchsia-600 shadow-[0_0_18px_rgba(217,70,239,.55)] uppercase tracking-wider' : 'hud-btn')}
                                 >
-                                    {a.critical ? <Zap className="w-5 h-5" /> : <Shield className="w-5 h-5" />}
-                                    <span className="truncate">{a.name}</span>
+                                    {a.critical ? <Zap className="w-5 h-5 flex-shrink-0" /> : <Shield className="w-5 h-5 flex-shrink-0" />}
+                                    <span className="min-w-0 text-left">
+                                        <span className="block truncate">{a.name}</span>
+                                        {a.description && (
+                                            <span className={clsx('block text-[11px] font-normal normal-case tracking-normal leading-snug whitespace-normal',
+                                                a.critical ? 'text-white/85' : 'text-cyan-200/70')}>{a.description}</span>
+                                        )}
+                                    </span>
+                                    {a.critical && <span className="ml-auto flex-shrink-0 text-[10px] font-normal normal-case tracking-normal opacity-80">PIN</span>}
                                 </button>
                             ))}
+                            {editing && (
+                                <div className="hud-panel p-3 space-y-3">
+                                    <div className="hud-title flex items-center gap-1"><Info className="w-3.5 h-3.5" /> Knöpfe beschriften</div>
+                                    {ctl.actions.map(a => (
+                                        <div key={a.entityId} className="space-y-1">
+                                            <div className="text-[10px] font-mono text-cyan-200/50">{a.entityId}</div>
+                                            <input defaultValue={a.name} placeholder="Name"
+                                                className="w-full bg-black/40 border border-cyan-500/30 rounded-lg px-2 py-1.5 text-sm text-white"
+                                                onBlur={e => {
+                                                    const v = e.target.value.trim();
+                                                    const names = { ...(boardCfg.names || {}) };
+                                                    if (v) names[a.entityId] = v; else delete names[a.entityId];
+                                                    if (v !== a.name) saveBoard({ names });
+                                                }} />
+                                            <textarea defaultValue={boardCfg.descriptions?.[a.entityId] ?? a.description ?? ''} placeholder="Was passiert beim Drücken?" rows={2}
+                                                className="w-full bg-black/40 border border-cyan-500/30 rounded-lg px-2 py-1.5 text-xs text-white"
+                                                onBlur={e => {
+                                                    const v = e.target.value.trim();
+                                                    const descriptions = { ...(boardCfg.descriptions || {}) };
+                                                    if (v) descriptions[a.entityId] = v; else delete descriptions[a.entityId];
+                                                    if (v !== (a.description || '')) saveBoard({ descriptions });
+                                                }} />
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </section>
                     )}
 
@@ -463,6 +576,17 @@ export const CamerasView: React.FC = () => {
             {/* über dem Vollbild (z 9000) */}
             {createPortal(
                 <div style={{ position: 'relative', zIndex: 9600 }}>
+                    <PinConfirmOverlay
+                        active={unlockAsk}
+                        title="Kameras anordnen"
+                        subtitle="Admin-PIN eingeben"
+                        onConfirm={(pin) => {
+                            if (unlock(pin)) { setUnlockAsk(false); setEditing(true); }
+                            else setUnlockError('Falsche PIN');
+                        }}
+                        onCancel={() => setUnlockAsk(false)}
+                        error={unlockError}
+                    />
                     <PinConfirmOverlay
                         active={!!pending}
                         title={pending?.title || ''}

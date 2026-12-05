@@ -14,6 +14,10 @@
  *                   (Standard: ["Aussen"] – Kamera in einer anderen Straße)
  *   merge         – doppelte Kameras zusammenlegen { "Generic_ONVIF-001": "Front Door" }
  *                   (Entity-ID oder Name → Name/Entity der Zielkamera)
+ *   order         – Reihenfolge der Kacheln (Entity-IDs); neue Kameras hinten
+ *   hiddenCams    – ausgeblendete Kacheln samt ihrer Varianten, Lichter, Sirenen und PTZ;
+ *                   werden als hiddenCameras mitgeliefert, damit man sie wieder einblenden kann
+ *   descriptions  – Erklärtexte für die Guardian-Knöpfe { "script.x": "Schaltet …" }
  *
  * Geschaltet werden ausschließlich Entities, die hier als Bedienelement erkannt
  * wurden. Sirenen und ALARMFALL brauchen die Admin-PIN.
@@ -104,7 +108,43 @@ export function buildCameras(states, cfg = {}) {
         // verfügbare zuerst, dann alphabetisch
         list.sort((a, b) => (b.available - a.available) || a.name.localeCompare(b.name, 'de'));
     }
+    // Eigene Reihenfolge: genannte Kacheln zuerst in dieser Folge, der Rest dahinter
+    const order = Array.isArray(cfg.order) ? cfg.order : [];
+    if (order.length) {
+        const pos = (c) => {
+            const ids = [c.entityId, c.hdEntityId, ...(c.fallbacks || [])];
+            const i = Math.min(...ids.map(id => order.indexOf(id)).filter(i => i >= 0));
+            return Number.isFinite(i) ? i : Infinity;
+        };
+        list.sort((a, b) => {
+            const pa = pos(a), pb = pos(b);
+            return pa === pb ? 0 : pa - pb;
+        });
+    }
     return list;
+}
+
+/** Teilt die Kacheln in sichtbare und ausgeblendete (hiddenCams trifft jede Variante). */
+export function splitHidden(cameras, hiddenCams = []) {
+    const hidden = new Set(hiddenCams);
+    const isHidden = (c) => [c.entityId, c.hdEntityId, ...(c.fallbacks || [])].some(id => id && hidden.has(id));
+    return { visible: cameras.filter(c => !isHidden(c)), hidden: cameras.filter(isHidden) };
+}
+
+// Erklärtexte für Guardian-Knöpfe, wenn das Skript keine Beschreibung hat
+const ACTION_HINTS = [
+    [/(alarmfall|alarm).*(beend|stop|aus\b|reset|ende)|(beend|stop|reset).*(alarmfall|alarm)/i, 'Beendet den Alarmfall: Lichter wieder aus, Guardian zurück auf normal.'],
+    [/alarmfall|panik|panic/i, 'Sofort ALARMFALL: alle Flutlichter, Scheinwerfer und Hauslichter an, bis er beendet wird.'],
+    [/(stufe|level).*(reset|zurück|0)|reset|zurücksetzen/i, 'Setzt die Guardian-Stufe zurück auf 0 (normal).'],
+    [/test/i, 'Probelauf: prüft die Meldekette, ohne echten Alarm.'],
+    [/licht|light|flut/i, 'Schaltet die Außenbeleuchtung.'],
+    [/(stumm|mute|ruhe|pause)/i, 'Pausiert die Guardian-Meldungen für eine Weile.'],
+];
+
+export function describeAction(entityId, name, attrDescription) {
+    if (attrDescription && String(attrDescription).trim()) return String(attrDescription).trim();
+    const text = `${entityId} ${name}`;
+    return ACTION_HINTS.find(([re]) => re.test(text))?.[1] || '';
 }
 
 const PTZ_DIRS = [
@@ -136,6 +176,7 @@ export function buildControls(states, cameras, cfg = {}, guardianModeEntityId = 
     const ofHiddenCam = (s) => { const n = norm(nameOf(s)); return hiddenNames.some(h => n === h || n.startsWith(`${h} `)); };
     const all = (Array.isArray(states) ? states : []).filter(s => s?.entity_id && !hidden.has(s.entity_id) && !ofHiddenCam(s));
     const label = (s) => names[s.entity_id] || nameOf(s);
+    const descriptions = cfg.descriptions || {};
     const domainOf = (s) => s.entity_id.split('.')[0];
 
     const sirens = [];
@@ -160,7 +201,10 @@ export function buildControls(states, cameras, cfg = {}, guardianModeEntityId = 
             if (cam && dir && s.state !== 'unavailable') (ptz[cam.entityId] ||= {})[dir] = s.entity_id;
         } else if (['script', 'button', 'input_button'].includes(d) && (GUARDIAN_ACTION.test(`${s.entity_id} ${n}`) || isExtra)) {
             const critical = /alarmfall|alarm|sirene|siren|panik|panic/i.test(`${s.entity_id} ${n}`) && !/beend|stop|aus\b|reset|end/i.test(n);
-            actions.push({ entityId: s.entity_id, name: label(s), domain: d, available: s.state !== 'unavailable', critical });
+            actions.push({
+                entityId: s.entity_id, name: label(s), domain: d, available: s.state !== 'unavailable', critical,
+                description: descriptions[s.entity_id] || describeAction(s.entity_id, n, s.attributes?.description),
+            });
         } else if (isExtra && ['light', 'switch', 'input_boolean', 'fan'].includes(d)) {
             lights.push({ entityId: s.entity_id, name: label(s), state: s.state, available: s.state !== 'unavailable', camera: null });
         }
@@ -216,20 +260,40 @@ export function boardConfig() {
         snapshotSec: Math.min(30, Math.max(1, Number(c.snapshotSec) || 2)),
         hiddenNames: Array.isArray(c.hiddenNames) ? c.hiddenNames.filter(x => typeof x === 'string') : undefined,
         merge: c.merge && typeof c.merge === 'object' ? c.merge : undefined,
+        order: Array.isArray(c.order) ? c.order.filter(x => typeof x === 'string') : [],
+        hiddenCams: Array.isArray(c.hiddenCams) ? c.hiddenCams.filter(x => typeof x === 'string') : [],
+        descriptions: c.descriptions && typeof c.descriptions === 'object' ? c.descriptions : {},
+    };
+}
+
+/** Lichter, Sirenen und PTZ ausgeblendeter Kameras verschwinden mit. */
+export function dropHiddenControls(controls, hiddenCameras) {
+    const ids = new Set(hiddenCameras.map(c => c.entityId));
+    if (!ids.size) return controls;
+    const ptz = Object.fromEntries(Object.entries(controls.ptz).filter(([cam]) => !ids.has(cam)));
+    return {
+        ...controls,
+        lights: controls.lights.filter(l => !ids.has(l.camera)),
+        sirens: controls.sirens.filter(x => !ids.has(x.camera)),
+        ptz,
     };
 }
 
 export async function getBoard(force = false) {
     const cfg = boardConfig();
     if (!ha.credentialStatus().configured) {
-        return { enabled: cfg.enabled, haConfigured: false, cameras: [], controls: { sirens: [], lights: [], actions: [], ptz: {}, mode: null }, snapshotSec: cfg.snapshotSec, error: 'Home Assistant ist nicht eingerichtet (Admin → Lage-Index → Home Assistant)' };
+        return { enabled: cfg.enabled, haConfigured: false, cameras: [], controls: { sirens: [], lights: [], actions: [], ptz: {}, mode: null }, snapshotSec: cfg.snapshotSec, error: 'Home Assistant ist nicht eingerichtet (Einstellungen → Dienste & Zugänge → Home Assistant)' };
     }
     if (!force && cache && Date.now() - cache.at < CACHE_MS) return cache.data;
     const states = await ha.getStates();
-    const cameras = buildCameras(states, cfg);
+    const all = buildCameras(states, cfg);
+    const { visible: cameras, hidden: hiddenCameras } = splitHidden(all, cfg.hiddenCams);
     const g = deps?.getGuardian?.() || {};
-    const controls = buildControls(states, cameras, cfg, g.modeEntityId || null);
-    const data = { enabled: cfg.enabled, haConfigured: true, cameras, controls, snapshotSec: cfg.snapshotSec, updatedAt: Date.now() };
+    const controls = dropHiddenControls(buildControls(states, all, cfg, g.modeEntityId || null), hiddenCameras);
+    const data = {
+        enabled: cfg.enabled, haConfigured: true, cameras, controls, snapshotSec: cfg.snapshotSec, updatedAt: Date.now(),
+        hiddenCameras: hiddenCameras.map(c => ({ entityId: c.entityId, name: c.name, available: c.available })),
+    };
     cache = { at: Date.now(), data };
     return data;
 }

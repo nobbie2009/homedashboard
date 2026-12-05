@@ -609,7 +609,7 @@ export const LageAdmin: React.FC<{ part?: 'lage' | 'ha' }> = ({ part = 'lage' })
                 <p className="text-sm text-slate-500 dark:text-slate-400 mb-4 max-w-3xl">
                     Seite „Kameras“: alle Kameras aus Home Assistant mit Guardian-Stufe, Flutlicht, Sirenen, PTZ, Modus und ALARMFALL.
                     Kameras, Sirenen (siren.*), Flutlichter (Name mit Flutlicht/Spotlight/Scheinwerfer), PTZ-Knöpfe und Guardian-Skripte
-                    (Name mit „alarmfall“/„guardian“) werden automatisch erkannt. Sirene, ALARMFALL und Moduswechsel brauchen die Admin-PIN.
+                    (Name mit „alarmfall“/„guardian“) werden automatisch erkannt. Sirene, ALARMFALL und Moduswechsel brauchen die Admin-PIN. Kameras anordnen, ausblenden und die Guardian-Knöpfe beschriften geht direkt auf der Seite „Kameras“ über „Anordnen“.
                 </p>
                 <div className="grid md:grid-cols-2 gap-4 max-w-3xl">
                     <label className="flex items-center gap-3">

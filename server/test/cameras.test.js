@@ -113,3 +113,29 @@ console.log('cameras.test.js: alle Tests bestanden');
     assert.deepEqual(sourcesFor('camera.a_hd', list), ['camera.a_hd', 'camera.a', 'camera.a_std']);
     assert.deepEqual(sourcesFor('camera.x', list), ['camera.x']);
 }
+
+// --- Reihenfolge, Ausblenden, Guardian-Erklärungen ---
+{
+    const { splitHidden, dropHiddenControls, describeAction } = await import('../cameras.js');
+    const st = [
+        { entity_id: 'camera.a', state: 'idle', attributes: { friendly_name: 'Alpha' } },
+        { entity_id: 'camera.b', state: 'idle', attributes: { friendly_name: 'Beta' } },
+        { entity_id: 'camera.c_hd', state: 'idle', attributes: { friendly_name: 'Gamma Hochauflösung' } },
+        { entity_id: 'camera.c', state: 'idle', attributes: { friendly_name: 'Gamma Standardauflösung' } },
+        { entity_id: 'light.gamma_flutlicht', state: 'off', attributes: { friendly_name: 'Gamma Flutlicht' } },
+        { entity_id: 'script.alarmfall', state: 'off', attributes: { friendly_name: 'Alarmfall' } },
+        { entity_id: 'script.guardian_x', state: 'off', attributes: { friendly_name: 'Guardian X', description: 'Eigener Text' } },
+    ];
+    const ordered = buildCameras(st, { hiddenNames: [], order: ['camera.c_hd', 'camera.b'] });
+    assert.deepEqual(ordered.map(c => c.name), ['Gamma', 'Beta', 'Alpha'], 'eigene Reihenfolge, Rest hinten');
+    const { visible, hidden } = splitHidden(ordered, ['camera.c_hd']);
+    assert.deepEqual(visible.map(c => c.name), ['Beta', 'Alpha'], 'HD-Variante blendet die ganze Kachel aus');
+    assert.equal(hidden[0].name, 'Gamma');
+    const k = dropHiddenControls(buildControls(st, ordered, { hiddenNames: [] }), hidden);
+    assert.equal(k.lights.length, 0, 'Flutlicht der ausgeblendeten Kamera verschwindet');
+    const acts = buildControls(st, ordered, { hiddenNames: [] }).actions;
+    assert.match(acts.find(a => a.entityId === 'script.alarmfall').description, /ALARMFALL/);
+    assert.equal(acts.find(a => a.entityId === 'script.guardian_x').description, 'Eigener Text');
+    assert.match(describeAction('script.alarmfall_beenden', 'Alarmfall beenden'), /Beendet/);
+    console.log('cameras order/hide ok');
+}
