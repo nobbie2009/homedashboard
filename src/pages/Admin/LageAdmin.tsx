@@ -70,7 +70,11 @@ const entitiesOf = (a: LageHaAction): string[] => {
     return out;
 };
 
-export const LageAdmin: React.FC = () => {
+/**
+ * part="lage": Lage-Index, Alarmierung, Guardian, Notfall, Kamera-Board, HA-Aktionen.
+ * part="ha": nur der Home-Assistant-Zugang (für „Dienste & Zugänge“).
+ */
+export const LageAdmin: React.FC<{ part?: 'lage' | 'ha' }> = ({ part = 'lage' }) => {
     const { config, updateConfig } = useConfig();
     const { deviceId } = useSecurity();
     const lage: LageConfig = config.lage || {};
@@ -219,6 +223,8 @@ export const LageAdmin: React.FC = () => {
 
     return (
         <div className="space-y-10">
+            {part === 'lage' && (
+            <>
             {/* Allgemein */}
             <section>
                 <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-2 flex items-center gap-2">
@@ -676,38 +682,18 @@ export const LageAdmin: React.FC = () => {
                     </div>
                 </div>
             </section>
-
-            {/* Home Assistant */}
+            {/* Home-Assistant-Aktionen bei Alarm */}
             <section>
                 <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-2 flex items-center gap-2">
-                    <HomeIcon className="w-5 h-5" /> Home Assistant
+                    <HomeIcon className="w-5 h-5" /> Home-Assistant-Aktionen bei Alarm
                 </h3>
                 <p className="text-sm text-slate-500 dark:text-slate-400 mb-4 max-w-3xl">
-                    Zugang über einen Long-Lived-Token (HA → Profil → Sicherheit). Der Token liegt nur auf dem Server
-                    und wird nie an die Tablets ausgeliefert. „Verbindung prüfen“ liest nur – es wird nichts ausgelöst.
+                    Den Zugang (URL und Token) richtest du unter „Dienste &amp; Zugänge → Home Assistant“ ein.
                 </p>
-                <div className="grid md:grid-cols-2 gap-4 max-w-3xl">
-                    <div>
-                        <label className={labelClass}>Home-Assistant-URL</label>
-                        <input className={inputClass} value={haUrl} placeholder="http://homeassistant.local:8123" onChange={e => setHaUrl(e.target.value)} />
-                    </div>
-                    <div>
-                        <label className={labelClass}>Token {haStatus?.configured ? '(gespeichert – leer lassen zum Behalten)' : ''}</label>
-                        <input type="password" className={inputClass} value={haToken} placeholder="eyJ…" onChange={e => setHaToken(e.target.value)} />
-                    </div>
-                    <div className="md:col-span-2 flex flex-wrap gap-3 items-center">
-                        <button className={btnClass} onClick={saveHa}>Zugang speichern</button>
-                        <button className={btnClass} onClick={checkHa}><PlugZap className="w-4 h-4" /> Verbindung prüfen (nur lesend)</button>
-                        <span className="text-xs text-slate-500">
-                            {haStatus ? (haStatus.configured ? `eingerichtet${haStatus.fromEnv ? ' (aus .env)' : ''}` : 'nicht eingerichtet') : ''}
-                        </span>
-                    </div>
-                    {msg.ha && <pre className="md:col-span-2 text-xs font-mono text-slate-500 whitespace-pre-wrap">{msg.ha}</pre>}
-                    <label className="flex items-center gap-3 md:col-span-2">
+                <label className="flex items-center gap-3 max-w-3xl">
                         <input type="checkbox" className={checkClass} checked={haCfg.enabled === true} onChange={e => updateHa({ enabled: e.target.checked })} />
                         <span className="font-semibold">Home-Assistant-Aktionen bei Alarm ausführen</span>
                     </label>
-                </div>
 
                 <div className="space-y-4 mt-6 max-w-3xl">
                     <div className="text-sm text-slate-500 dark:text-slate-400">
@@ -777,6 +763,37 @@ export const LageAdmin: React.FC = () => {
                     {msg.all && <pre className="text-xs font-mono text-slate-500 whitespace-pre-wrap">{msg.all}</pre>}
                 </div>
             </section>
+            </>
+            )}
+            {part === 'ha' && (
+            <section>
+                <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-2 flex items-center gap-2">
+                    <HomeIcon className="w-5 h-5" /> Home Assistant – API-Zugang
+                </h3>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mb-4 max-w-3xl">
+                    Zugang über einen Long-Lived-Token (HA → Profil → Sicherheit). Der Token liegt nur auf dem Server
+                    und wird nie an die Tablets ausgeliefert. „Verbindung prüfen“ liest nur – es wird nichts ausgelöst.
+                </p>
+                <div className="grid md:grid-cols-2 gap-4 max-w-3xl">
+                    <div>
+                        <label className={labelClass}>Home-Assistant-URL</label>
+                        <input className={inputClass} value={haUrl} placeholder="http://homeassistant.local:8123" onChange={e => setHaUrl(e.target.value)} />
+                    </div>
+                    <div>
+                        <label className={labelClass}>Token {haStatus?.configured ? '(gespeichert – leer lassen zum Behalten)' : ''}</label>
+                        <input type="password" className={inputClass} value={haToken} placeholder="eyJ…" onChange={e => setHaToken(e.target.value)} />
+                    </div>
+                    <div className="md:col-span-2 flex flex-wrap gap-3 items-center">
+                        <button className={btnClass} onClick={saveHa}>Zugang speichern</button>
+                        <button className={btnClass} onClick={checkHa}><PlugZap className="w-4 h-4" /> Verbindung prüfen (nur lesend)</button>
+                        <span className="text-xs text-slate-500">
+                            {haStatus ? (haStatus.configured ? `eingerichtet${haStatus.fromEnv ? ' (aus .env)' : ''}` : 'nicht eingerichtet') : ''}
+                        </span>
+                    </div>
+                    {msg.ha && <pre className="md:col-span-2 text-xs font-mono text-slate-500 whitespace-pre-wrap">{msg.ha}</pre>}
+                </div>
+            </section>
+            )}
         </div>
     );
 };

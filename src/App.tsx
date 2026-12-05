@@ -12,10 +12,7 @@ import {
     RewardBoard,
     SmartHomeView,
     SonosView,
-    SpotifyView,
     AdminSettings,
-    BathroomView,
-    HouseholdView,
     FlightsView,
     CamerasView,
     LageBoardView,
@@ -62,9 +59,6 @@ function App() {
                                     <Route path="taschengeld" element={<TaschengeldView />} />
                                     <Route path="smarthome" element={<SmartHomeView />} />
                                     <Route path="sonos" element={<SonosView />} />
-                                    <Route path="spotify" element={<SpotifyView />} />
-                                    <Route path="bathroom" element={<BathroomView />} />
-                                    <Route path="household" element={<HouseholdView />} />
                                     <Route path="flights" element={<FlightsView />} />
                                     <Route path="cameras" element={<CamerasView />} />
                                     <Route path="lage" element={<LageBoardView />} />

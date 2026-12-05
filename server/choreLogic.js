@@ -108,8 +108,7 @@ const getNextMonday = (fromDate) => {
  * state objects (appConfig, rewardsData). Mutates both. Throws on invalid
  * task/kid. Caller is responsible for persisting appConfig/rewardsData.
  *
- * Used by both the legacy /api/rewards/complete route (after PIN check)
- * and the bathroom endpoints (no PIN, server-enforced once-per-window).
+ * Used by the /api/rewards/complete route (after PIN check).
  */
 export function grantChoreStars(appConfig, rewardsData, { taskId, kidId, source }) {
     const task = appConfig.chores?.tasks?.find(t => t.id === taskId);
