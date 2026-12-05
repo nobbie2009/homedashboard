@@ -41,15 +41,15 @@ Nobbie hat Weg 1 gewählt, für Eltern und Kinder.
   eine zusammengefasste Liste. Schlüssel und App-Adresse liegen nur auf dem Server
   (Admin-Einstellung, nicht im öffentlichen Config-Endpunkt; alternativ `.env`
   `TASCHENGELD_URL` / `TASCHENGELD_API_KEY`).
-- **Menüpunkt „Taschengeld“** (`/taschengeld`): Vollbild-iframe auf `/taschengeld/`.
-- **Durchreichen statt fremde Adresse:** nginx des Dashboards leitet `/taschengeld/` an
+- **Menüpunkt „Taschengeld“** (`/taschengeld`): Vollbild-iframe auf `/tg/`.
+- **Durchreichen statt fremde Adresse:** nginx des Dashboards leitet `/tg/` an
   die App im Heimnetz weiter (`http://192.168.178.183:3000/`). Dadurch ist die App
   **gleicher Ursprung** wie das Dashboard: Anmelde-Cookie funktioniert im iframe ohne
   Drittanbieter-Cookie-Probleme, und `frame-ancestors 'self'` reicht.
 - **Inaktivität:** Weil gleicher Ursprung, hängt das Dashboard seine Aktivitäts-Erkennung
   auch an das iframe-Dokument, damit es nicht während der Bedienung zu „Heute“ springt.
   Beim Verlassen der Seite (Idle-Sprung nach 3 min oder Navigation) ruft das Dashboard
-  `POST /taschengeld/api/v1/logout` – niemand bleibt angemeldet.
+  `POST /tg/api/v1/logout` – niemand bleibt angemeldet.
 
 ### Taschengeld-App (taschengeld)
 

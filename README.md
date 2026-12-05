@@ -69,6 +69,16 @@ Das Standard-Passwort für den ersten Zugriff wird in den Server-Logs angezeigt 
 
 ---
 
+## 💰 Taschengeld
+
+Anbindung an die selbst gehostete Taschengeld-App (Repo `taschengeld`).
+
+- **Kachel „Taschengeld“** auf „Heute“: pro Kind das frei verfügbare Geld (Spaß-Konto) und das Ersparte; bei einem offenen Eingang blinkt „🔔 X € aufteilen!“. Tippen öffnet die App. Abschaltbar unter Admin → Ansicht.
+- **Menüpunkt „Taschengeld“** (`/taschengeld`): die echte App eingebettet. Kinder melden sich mit Bild + PIN an, Eltern mit ihrer Eltern-PIN (nur im Heimnetz). Beim Verlassen der Seite (auch beim automatischen Sprung zu „Heute“ nach 3 Minuten) meldet das Dashboard ab; die App selbst meldet eingebettet nach 2 Minuten ohne Eingabe ab.
+- **Weiterleitung:** nginx reicht `/tg/` an `http://192.168.178.183:3000/` durch (gleicher Ursprung, nötig für Anmeldung und Abmelden im iframe). Bei anderer IP `nginx.conf` anpassen. Nicht über tg.famjahn.de leiten, sonst gilt das Tablet nicht als Heimnetz.
+- **Einrichtung:** In der Taschengeld-App im Elternbereich unter „Integrationen“ einen API-Schlüssel „Dashboard“ erzeugen und Eltern-PINs setzen. Dann Admin → Taschengeld: Adresse (`http://192.168.178.183:3000`) und Schlüssel eintragen, „Testen“. Der Schlüssel liegt nur auf dem Server (`server/data/taschengeld_credentials.json` oder `.env` `TASCHENGELD_URL`/`TASCHENGELD_API_KEY`).
+- Tests: `node server/test/taschengeld.test.js`.
+
 ## 🛡️ Lage-Index
 
 Eigener, **inoffizieller** Indikator für die Gefahr von außen (LAGE 5 normal … LAGE 1 akut). Der Button „LAGE x“ oben rechts im Header zeigt die Stufe farbig an und öffnet die vollständige Übersicht als Popup.

@@ -4,7 +4,7 @@
 
 **Goal:** Kachel „Taschengeld“ auf „Heute“ plus Menüpunkt „Taschengeld“, der die echte Taschengeld-App eingebettet zeigt.
 
-**Architecture:** Der Dashboard-Server (Express, `server/index.js`) liest mit dem API-Schlüssel die Übersicht der Kinder und liefert sie zusammengefasst an die Kachel; der Schlüssel verlässt den Server nie. nginx reicht `/taschengeld/` an die App im Heimnetz durch, sodass das iframe denselben Ursprung hat wie das Dashboard (Cookie, Inaktivitäts-Erkennung, Abmelden).
+**Architecture:** Der Dashboard-Server (Express, `server/index.js`) liest mit dem API-Schlüssel die Übersicht der Kinder und liefert sie zusammengefasst an die Kachel; der Schlüssel verlässt den Server nie. nginx reicht `/tg/` an die App im Heimnetz durch, sodass das iframe denselben Ursprung hat wie das Dashboard (Cookie, Inaktivitäts-Erkennung, Abmelden).
 
 **Tech Stack:** React 18 + Vite + Tailwind (Frontend), Node/Express ESM (Backend), nginx, Tests als einfache `node:assert`-Skripte (`node server/test/<name>.test.js`), Typprüfung `npx tsc --noEmit`.
 
@@ -16,7 +16,7 @@
 - API-Schlüssel und App-Adresse nie in `config.json` (geht an jedes Gerät über `GET /api/config`). Ablage: `server/data/taschengeld_credentials.json` (mode 0600) oder `.env` `TASCHENGELD_URL` / `TASCHENGELD_API_KEY`; der Schlüssel wird nie an den Browser zurückgegeben.
 - App-API: Basis `<url>/api/v1`, `Authorization: Bearer <key>`, Beträge in ganzen Cent. Genutzt nur `GET /kinder` und `GET /kinder/:id/uebersicht`.
 - nginx-Ziel der App: `http://192.168.178.183:3000/`, mit `X-Forwarded-For $remote_addr` (überschreiben, nicht anhängen).
-- Abmelden: `POST /taschengeld/api/v1/logout` beim Verlassen der Seite `/taschengeld`.
+- Abmelden: `POST /tg/api/v1/logout` beim Verlassen der Seite `/taschengeld`.
 - Kachel aktualisiert alle 60 s. Beträge deutsch formatiert (`12,50 €`).
 - Texte auf Deutsch, kindgerecht.
 
@@ -68,14 +68,14 @@
 
 ```nginx
 # Taschengeld-App (eigener Container im Heimnetz) unter gleichem Ursprung einbetten
-location = /taschengeld { return 301 /taschengeld/; }
-location /taschengeld/ {
+location = /tg { return 301 /tg/; }
+location /tg/ {
     proxy_pass http://192.168.178.183:3000/;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_cookie_path / /taschengeld/;
+    proxy_cookie_path / /tg/;
 }
 ```
 
@@ -112,9 +112,9 @@ location /taschengeld/ {
 **Interfaces:**
 - Consumes: `useKiosk().lastActivity` (MutableRefObject<number>).
 
-- [ ] **Step 1:** `TaschengeldView`: Vollflächiges `<iframe src="/taschengeld/" title="Taschengeld" className="w-full h-full rounded-xl border-0 bg-white">`.
+- [ ] **Step 1:** `TaschengeldView`: Vollflächiges `<iframe src="/tg/" title="Taschengeld" className="w-full h-full rounded-xl border-0 bg-white">`.
 - [ ] **Step 2:** Aktivität durchreichen: im `onLoad` des iframes Listener für `pointerdown`, `touchstart`, `keydown`, `wheel` an `iframe.contentWindow` hängen, die `lastActivity.current = Date.now()` setzen; beim Unmount entfernen; in `try/catch` (falls nicht gleicher Ursprung, still ignorieren).
-- [ ] **Step 3:** Abmelden beim Verlassen: im Cleanup von `useEffect` `navigator.sendBeacon('/taschengeld/api/v1/logout')` (Fallback `fetch(..., {method:'POST', keepalive:true, credentials:'same-origin'})`). Der vorhandene Idle-Sprung (3 min, `useIdleRedirect`) unmountet die Seite und löst damit das Abmelden aus.
+- [ ] **Step 3:** Abmelden beim Verlassen: im Cleanup von `useEffect` `navigator.sendBeacon('/tg/api/v1/logout')` (Fallback `fetch(..., {method:'POST', keepalive:true, credentials:'same-origin'})`). Der vorhandene Idle-Sprung (3 min, `useIdleRedirect`) unmountet die Seite und löst damit das Abmelden aus.
 - [ ] **Step 4:** `npx tsc --noEmit` und `npm run build` → erfolgreich.
 - [ ] **Step 5:** Manueller Check mit Playwright gegen `npm run dev` + kleinen Stub-Server auf Port 3000 hinter einem Vite-Proxy `/taschengeld` (nur lokal, nicht committen): iframe lädt, Klick im iframe aktualisiert `lastActivity`, Verlassen der Seite schickt POST auf `/taschengeld/api/v1/logout`.
 - [ ] **Step 6: Commit** `Taschengeld: Menüpunkt mit eingebetteter App, Abmelden beim Verlassen`
