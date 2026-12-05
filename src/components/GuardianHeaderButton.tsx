@@ -53,7 +53,7 @@ export const GuardianHeaderButton: React.FC = () => {
                     <Shield className="w-4 h-4" />
                 )}
                 <span className="whitespace-nowrap">
-                    {level === 5 ? 'ALARMFALL' : level !== null ? `GUARDIAN ${level}` : 'Guardian'}
+                    {level === 5 ? 'ALARMFALL' : level !== null ? `Guardian: ${labelFor(level)}` : 'Guardian'}
                 </span>
             </button>
 

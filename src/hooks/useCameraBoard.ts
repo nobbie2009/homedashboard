@@ -27,6 +27,8 @@ export interface BoardAction {
     domain: string;
     available: boolean;
     critical: boolean;
+    /** Was der Knopf tut (Skript-Beschreibung, eigener Text oder Vorgabe) */
+    description?: string;
 }
 
 export type PtzDir = 'left' | 'right' | 'up' | 'down' | 'stop' | 'home';
@@ -43,6 +45,8 @@ export interface CameraBoardData {
         mode: { entityId: string; name: string; state: string; options: string[] } | null;
     };
     snapshotSec: number;
+    /** Ausgeblendete Kacheln, zum Wieder-Einblenden */
+    hiddenCameras?: { entityId: string; name: string; available: boolean }[];
     error?: string;
     updatedAt?: number;
 }

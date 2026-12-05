@@ -268,7 +268,7 @@ export const MainLayout: React.FC = () => {
                             title="Lage-Board: Karten, Militärflüge, Eilmeldungen"
                         >
                             <Radar className="w-4 h-4" />
-                            <span className="whitespace-nowrap">Board</span>
+                            <span className="whitespace-nowrap">Lagekarte</span>
                         </NavLink>
                     )}
 

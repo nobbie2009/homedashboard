@@ -215,6 +215,12 @@ export interface CameraBoardConfig {
     hiddenNames?: string[];
     /** Doppelte Kameras zusammenlegen: Name/Entity → Zielkamera (Standard: Generic_ONVIF-001 → Front Door) */
     merge?: Record<string, string>;
+    /** Reihenfolge der Kacheln (Entity-IDs); neue Kameras hinten */
+    order?: string[];
+    /** Ausgeblendete Kacheln (samt Lichtern, Sirenen, PTZ) */
+    hiddenCams?: string[];
+    /** Erklärtexte für Guardian-Knöpfe */
+    descriptions?: Record<string, string>;
 }
 
 export interface GuardianConfig {
