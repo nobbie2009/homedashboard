@@ -105,6 +105,9 @@ export interface AppConfig {
      * `flights.showOnDashboard`.
      */
     dashboard?: {
+        /** Startseite: Seitenleiste + Raster (siehe components/dashboard/layout.ts) */
+        layout?: import('../components/dashboard/layout').DashboardLayout;
+        /** Alte Kachel-Schalter, nur noch für die Übernahme ins Layout */
         widgets?: {
             camera?: boolean;
             countdown?: boolean;
