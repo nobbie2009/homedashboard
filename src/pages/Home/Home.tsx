@@ -27,7 +27,7 @@ const BOTTOM_WIDGETS = [
     { key: 'countdown', weight: 1.4, render: () => <CountdownWidget /> },
     { key: 'moon', weight: 1.0, render: () => <MoonWidget /> },
     { key: 'chores', weight: 2.1, render: () => <ChoresWidget /> },
-    { key: 'taschengeld', weight: 2.0, render: () => <TaschengeldWidget /> },
+    { key: 'taschengeld', weight: 2.2, render: () => <TaschengeldWidget /> },
     { key: 'sonos', weight: 1.8, render: () => <SonosWidget /> },
     { key: 'flights', weight: 1.8, render: () => <FlightRadarWidget /> },
 ] as const;

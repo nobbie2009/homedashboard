@@ -55,7 +55,7 @@ const TaschengeldAdmin: React.FC = () => {
                 <p className="text-sm text-slate-500 dark:text-slate-400">
                     Die Kachel auf „Heute“ liest die Kontostände mit einem API-Schlüssel. Den erzeugst du in der
                     Taschengeld-App im Elternbereich unter „Integrationen“. Der Menüpunkt „Taschengeld“ zeigt die App
-                    selbst über /taschengeld/ (Weiterleitung in nginx.conf).
+                    selbst über /tg/ (Weiterleitung in nginx.conf).
                 </p>
                 <p className="text-sm font-medium">
                     Status: {status ? (status.configured ? (status.fromEnv ? 'eingerichtet (aus .env)' : 'eingerichtet') : 'nicht eingerichtet') : '…'}

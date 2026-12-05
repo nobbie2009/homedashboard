@@ -20,6 +20,7 @@ import {
     CamerasView,
     LageBoardView,
     NotfallView,
+    TaschengeldView,
     PwaApp
 } from './pages';
 
@@ -58,6 +59,7 @@ function App() {
                                     <Route path="school" element={<SchoolView />} />
                                     <Route path="chores" element={<ChoresView />} />
                                     <Route path="rewards" element={<RewardBoard />} />
+                                    <Route path="taschengeld" element={<TaschengeldView />} />
                                     <Route path="smarthome" element={<SmartHomeView />} />
                                     <Route path="sonos" element={<SonosView />} />
                                     <Route path="spotify" element={<SpotifyView />} />

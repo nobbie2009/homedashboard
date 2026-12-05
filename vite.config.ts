@@ -55,13 +55,14 @@ export default defineConfig({
         // never be served the SPA shell. Without this, the navigation fallback
         // returns index.html for e.g. /auth/spotify, the router can't match it,
         // and the catch-all bounces the user back to the Home screen.
-        navigateFallbackDenylist: [/^\/auth\//, /^\/api\//],
+        // /tg/ ist die eingebettete Taschengeld-App (nginx-Weiterleitung), nie die SPA-Hülle.
+        navigateFallbackDenylist: [/^\/auth\//, /^\/api\//, /^\/tg(\/|$)/],
         // The SPA shell is reachable offline, but we always try the network
         // first so the wall kiosk picks up new deploys and never gets stuck on
         // a stale HTML referencing missing chunks.
         runtimeCaching: [
           {
-            urlPattern: ({ request }) => request.mode === 'navigate',
+            urlPattern: ({ request, url }) => request.mode === 'navigate' && !/^\/tg(\/|$)/.test(url.pathname),
             handler: 'NetworkFirst',
             options: {
               cacheName: 'html-cache',
