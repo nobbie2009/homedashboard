@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { showAlert } from '../components/ui/ConfirmDialog';
 // import { checkAndRotateChores } from '../utils/choreLogic'; // Removed, moved to server
 
 // Define configuration types
@@ -56,6 +57,14 @@ export interface NoteConfig {
     text: string;
     updatedAt: number;
     author?: string;
+}
+
+export interface SmartHomeTile {
+    entity_id: string;
+    /** Eigener Name, sonst friendly_name aus HA */
+    label?: string;
+    /** Raum/Gruppe für die Überschrift */
+    room?: string;
 }
 
 export interface AppConfig {
@@ -136,6 +145,22 @@ export interface AppConfig {
     themeSchedule?: {
         darkStart: string; // HH:mm, e.g. "20:00"
         darkEnd: string;   // HH:mm, e.g. "07:00"
+    };
+    /** Untere Leiste: welche Bereiche als feste Reiter stehen (Rest unter „Mehr“). */
+    navigation?: { pinned?: import('../components/layout/navItems').NavId[] };
+    /** Nachtmodus: gedimmt, warme Farben, reduzierte Startseite. */
+    nightMode?: {
+        enabled?: boolean;
+        start?: string; // HH:mm
+        end?: string;   // HH:mm
+        /** Helligkeit in Prozent (20–100) */
+        brightness?: number;
+    };
+    /** SmartHome-Seite: eigene Kacheln für Home-Assistant-Geräte. */
+    smarthome?: {
+        tiles?: SmartHomeTile[];
+        /** HA-Dashboard (haUrl) zusätzlich als Reiter zeigen */
+        showDashboard?: boolean;
     };
     /** Visueller Designstil des Dashboards (unabhängig von Hell/Dunkel). */
     design?: 'classic' | 'glass' | 'family';
@@ -494,7 +519,7 @@ export function ConfigProvider({ children }: { children: React.ReactNode }) {
                 body: JSON.stringify(updated)
             }).catch(e => {
                 console.error("Failed to save config:", e);
-                alert("Fehler beim Speichern der Konfiguration! (Größe/Netzwerk)");
+                showAlert("Fehler beim Speichern der Konfiguration! (Größe/Netzwerk)");
             });
 
             return updated;

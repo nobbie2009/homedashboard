@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { confirmDialog } from '../../components/ui/ConfirmDialog';
 import { ShieldAlert, BellRing, Home as HomeIcon, Plus, Trash2, CalendarRange, PlayCircle, PlugZap, Shield, Search, Video, ListChecks } from 'lucide-react';
 import { useNotfall } from '../../hooks/useNotfall';
 import type { NotfallShelter } from '../../contexts/ConfigContext';
@@ -138,13 +139,13 @@ export const LageAdmin: React.FC<{ part?: 'lage' | 'ha' }> = ({ part = 'lage' })
     };
 
     const testAction = async (a: LageHaAction) => {
-        if (!window.confirm(`„${a.label}“ wird jetzt WIRKLICH ausgelöst (Gerät, Ansage, Anruf …). Fortfahren?`)) return;
+        if (!await confirmDialog(`„${a.label}“ wird jetzt WIRKLICH ausgelöst (Gerät, Ansage, Anruf …). Fortfahren?`, { danger: true })) return;
         const d = await post('/api/lage/test-action', { action: a, confirm: true }, a.id, 90000);
         if (d) say(a.id, `Ausgelöst: ${d.info}`);
     };
 
     const testAll = async () => {
-        if (!window.confirm('Komplette Alarmkette als TEST auslösen? Push, Ansage, Licht und Telefon werden wirklich ausgelöst.')) return;
+        if (!await confirmDialog('Komplette Alarmkette als TEST auslösen? Push, Ansage, Licht und Telefon werden wirklich ausgelöst.', { danger: true })) return;
         const d = await post('/api/lage/test-alarm', { confirm: true }, 'all', 90000);
         if (d) say('all', d.results.map((r: any) => `${r.ok ? '✓' : '✗'} ${r.channel}${r.error ? ` – ${r.error}` : ''}`).join('\n'));
     };
@@ -207,7 +208,7 @@ export const LageAdmin: React.FC<{ part?: 'lage' | 'ha' }> = ({ part = 'lage' })
     };
     const saveList = (id: string) => updateNotfall({ lists: { ...(notfallCfg.lists || {}), [id]: listText[id] ?? currentText(id) } });
     const resetListText = async (id: string) => {
-        if (!window.confirm('Eigenen Text verwerfen und die Voreinstellung wiederherstellen?')) return;
+        if (!await confirmDialog('Eigenen Text verwerfen und die Voreinstellung wiederherstellen?')) return;
         const lists = { ...(notfallCfg.lists || {}) };
         delete lists[id];
         setListText(t => { const n = { ...t }; delete n[id]; return n; });
@@ -506,7 +507,7 @@ export const LageAdmin: React.FC<{ part?: 'lage' | 'ha' }> = ({ part = 'lage' })
                                     <input className={`${inputClass} md:col-span-3`} defaultValue={s.name} placeholder="Name" onBlur={e => setShelter(i, { name: e.target.value })} />
                                     <input className={`${inputClass} md:col-span-2`} defaultValue={s.kind || ''} placeholder="Art (Schutzraum, Familie …)" onBlur={e => setShelter(i, { kind: e.target.value })} />
                                     <button className={`${btnClass} justify-center`} title="Entfernen"
-                                        onClick={() => window.confirm(`„${s.name}“ entfernen?`) && updateNotfall({ shelters: shelters.filter((_, j) => j !== i) })}>
+                                        onClick={async () => (await confirmDialog(`„${s.name}“ entfernen?`, { danger: true })) && updateNotfall({ shelters: shelters.filter((_, j) => j !== i) })}>
                                         <Trash2 className="w-4 h-4" />
                                     </button>
                                     <input className={`${inputClass} md:col-span-3`} defaultValue={s.address || ''} placeholder="Adresse (für die Route)" onBlur={e => setShelter(i, { address: e.target.value })} />
@@ -751,8 +752,8 @@ export const LageAdmin: React.FC<{ part?: 'lage' | 'ha' }> = ({ part = 'lage' })
                         })}>
                             <Plus className="w-4 h-4" /> Aktion hinzufügen
                         </button>
-                        <button className={btnClass} onClick={() => {
-                            if (window.confirm('Aktionen auf die Vorschläge zurücksetzen?')) updateHa({ actions: DEFAULT_LAGE_ACTIONS });
+                        <button className={btnClass} onClick={async () => {
+                            if (await confirmDialog('Aktionen auf die Vorschläge zurücksetzen?')) updateHa({ actions: DEFAULT_LAGE_ACTIONS });
                         }}>
                             Vorschläge wiederherstellen
                         </button>

@@ -138,7 +138,7 @@ export const PwaAgenda: React.FC = () => {
                                         <div className="flex-1 min-w-0 border-l border-slate-200 dark:border-slate-700 pl-3">
                                             <div className="font-semibold truncate">{event.title}</div>
                                             {event.calendarName && (
-                                                <div className="text-[11px] text-slate-400 truncate">{event.calendarName}</div>
+                                                <div className="text-xs text-slate-400 truncate">{event.calendarName}</div>
                                             )}
                                             {(event.location || event.isBirthday) && (
                                                 <div className="flex items-center text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">

@@ -1,4 +1,5 @@
 import React from 'react';
+import { confirmDialog } from '../../components/ui/ConfirmDialog';
 import { Link, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
 import {
@@ -33,7 +34,7 @@ const ListView: React.FC<{
                     <section key={sec.title} className="hud-panel p-3" style={{ ['--hud' as string]: color }}>
                         <div className="flex items-center gap-2 mb-2">
                             <h3 className="hud-title" style={{ color }}>{sec.title}</h3>
-                            <span className="ml-auto text-[10px] text-cyan-200/60">{n}/{sec.items.length}</span>
+                            <span className="ml-auto text-xs text-cyan-200/60">{n}/{sec.items.length}</span>
                         </div>
                         <div className="space-y-1">
                             {sec.items.map(item => {
@@ -48,8 +49,8 @@ const ListView: React.FC<{
                                         </span>
                                         <span className="min-w-0">
                                             <span className={clsx('block text-sm leading-snug', c ? 'text-cyan-100/50 line-through' : 'text-cyan-50')}>{item.text}</span>
-                                            {item.note && <span className="block text-[11px] text-cyan-300/60 leading-snug mt-0.5">{item.note}</span>}
-                                            {c && <span className="block text-[10px] text-emerald-400/80 mt-0.5">✓ {time(c.at)}{c.by ? ` · ${c.by}` : ''}</span>}
+                                            {item.note && <span className="block text-xs text-cyan-300/60 leading-snug mt-0.5">{item.note}</span>}
+                                            {c && <span className="block text-xs text-emerald-400/80 mt-0.5">✓ {time(c.at)}{c.by ? ` · ${c.by}` : ''}</span>}
                                         </span>
                                     </button>
                                 );
@@ -70,7 +71,7 @@ const ShelterCard: React.FC<{ s: Shelter }> = ({ s }) => (
             <Home className="w-5 h-5 text-cyan-300 flex-shrink-0 mt-0.5" />
             <div className="min-w-0">
                 <div className="font-bold text-cyan-50">{s.name}</div>
-                {s.kind && <div className="text-[10px] uppercase tracking-widest text-cyan-400/70">{s.kind}</div>}
+                {s.kind && <div className="text-xs uppercase tracking-widest text-cyan-400/70">{s.kind}</div>}
             </div>
         </div>
         {s.address && <div className="flex items-center gap-1.5 text-sm text-cyan-100"><MapPin className="w-4 h-4 text-cyan-400" />{s.address}</div>}
@@ -141,12 +142,12 @@ export const NotfallView: React.FC = () => {
                 <Link to="/lage" className="hud-btn p-2" title="Zurück zum Lage-Board"><ArrowLeft className="w-5 h-5" /></Link>
                 <div>
                     <div className="hud-title">Notfall-Checklisten · Familienplan</div>
-                    <div className="text-[11px] text-cyan-200/60">Eigene Hilfe zum Abarbeiten – maßgeblich sind Sirenen, NINA, Radio und die Anweisungen der Behörden.</div>
+                    <div className="text-xs text-cyan-200/60">Eigene Hilfe zum Abarbeiten – maßgeblich sind Sirenen, NINA, Radio und die Anweisungen der Behörden.</div>
                 </div>
                 {printerOn && (
                     <button className="ml-auto hud-btn px-3 py-2 text-xs flex items-center gap-1.5" title="Alle Checklisten, Unterkünfte, Notruf und fehlenden Vorrat drucken"
                         onClick={async () => {
-                            if (!window.confirm('Komplette Notfallmappe drucken (alle Listen, Unterkünfte, Notruf, fehlender Vorrat)?')) return;
+                            if (!await confirmDialog('Komplette Notfallmappe drucken (alle Listen, Unterkünfte, Notruf, fehlender Vorrat)?')) return;
                             setMsg({ text: 'Notfallmappe wird gedruckt …' });
                             try {
                                 const r = await printMappe();
@@ -176,7 +177,7 @@ export const NotfallView: React.FC = () => {
             </header>
 
             {printerOn && autoPrint && (
-                <div className={clsx('text-[11px] px-1', autoPrint.last?.pending ? 'text-amber-300' : 'text-cyan-200/60')}>
+                <div className={clsx('text-xs px-1', autoPrint.last?.pending ? 'text-amber-300' : 'text-cyan-200/60')}>
                     {!autoPrint.enabled
                         ? 'Automatischer Druck der Notfallmappe ist aus (Admin → Lage-Index → Notfall-Checklisten).'
                         : autoPrint.last?.pending
@@ -212,7 +213,7 @@ export const NotfallView: React.FC = () => {
                             style={active ? { borderColor: c, background: `${c}30`, boxShadow: `0 0 14px ${c}66` } : undefined}>
                             <Icon className="w-4 h-4" style={{ color: c }} />
                             {l.title}
-                            <span className="text-[10px] opacity-70">{p.done}/{p.total}</span>
+                            <span className="text-xs opacity-70">{p.done}/{p.total}</span>
                         </button>
                     );
                 })}
@@ -253,7 +254,7 @@ export const NotfallView: React.FC = () => {
                             </>
                         )}
                         <button
-                            onClick={async () => { if (window.confirm(`Alle Haken bei „${list.title}“ entfernen?`)) await reset(list.id); }}
+                            onClick={async () => { if (await confirmDialog(`Alle Haken bei „${list.title}“ entfernen?`)) await reset(list.id); }}
                             className="hud-btn px-3 py-2 text-xs flex items-center gap-1.5"><RotateCcw className="w-4 h-4" />Zurücksetzen</button>
                     </div>
                     <ListView list={list} checked={data.checked} color={color} onToggle={(item, v) => toggle(list.id, item, v)} />
@@ -269,7 +270,7 @@ export const NotfallView: React.FC = () => {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             {data.shelters.map(s => <ShelterCard key={s.id || s.name} s={s} />)}
                         </div>
-                        <div className="text-[11px] text-cyan-200/50 mt-2">Einträge unter Admin → Lage-Index → Notfall-Checklisten ändern.</div>
+                        <div className="text-xs text-cyan-200/50 mt-2">Einträge unter Admin → Lage-Index → Notfall-Checklisten ändern.</div>
                     </section>
                     <section className="col-span-12 lg:col-span-4">
                         <h3 className="hud-title mb-2">Notruf &amp; Kontakte</h3>

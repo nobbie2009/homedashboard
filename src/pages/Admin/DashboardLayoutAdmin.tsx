@@ -1,4 +1,5 @@
 import React from 'react';
+import { confirmDialog } from '../../components/ui/ConfirmDialog';
 import clsx from 'clsx';
 import { ChevronUp, ChevronDown, ArrowLeftRight, RotateCcw, Eye, EyeOff } from 'lucide-react';
 import { useConfig } from '../../contexts/ConfigContext';
@@ -98,7 +99,7 @@ export const DashboardLayoutAdmin: React.FC = () => {
                         mit ⇄ wechselt ein Widget den Bereich. Freie Plätze im Raster werden von oben links aufgefüllt.
                     </p>
                 </div>
-                <button className={clsx(btn, 'flex items-center gap-2 px-3 text-sm')} onClick={() => { if (window.confirm('Startseite auf die Vorgabe zurücksetzen?')) save(DEFAULT_LAYOUT); }}>
+                <button className={clsx(btn, 'flex items-center gap-2 px-3 text-sm')} onClick={async () => { if (await confirmDialog('Startseite auf die Vorgabe zurücksetzen?')) save(DEFAULT_LAYOUT); }}>
                     <RotateCcw className="w-4 h-4" /> Vorgabe
                 </button>
             </div>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Skeleton } from '../../components/Skeleton';
 import { Link } from 'react-router-dom';
 import { useTaschengeld } from '../../hooks/useTaschengeld';
 import { formatEuro } from '../../utils/euro';
@@ -13,7 +14,7 @@ export const TaschengeldWidget: React.FC = () => {
     } else if (error && !kinder) {
         body = <p className="text-sm text-slate-500 dark:text-slate-400">Taschengeld nicht erreichbar</p>;
     } else if (!kinder) {
-        body = <p className="text-sm text-slate-500 dark:text-slate-400">Lade…</p>;
+        body = <div className="space-y-2"><Skeleton className="h-6 w-full" /><Skeleton className="h-6 w-4/5" /></div>;
     } else {
         body = kinder.map(k => (
             <div
@@ -23,11 +24,11 @@ export const TaschengeldWidget: React.FC = () => {
                 <span className="text-2xl leading-none flex-shrink-0" aria-hidden="true">{k.bild}</span>
                 <div className="min-w-0 flex-1">
                     {k.offenerEingang > 0 ? (
-                        <div className="text-[11px] font-bold text-amber-500 truncate leading-tight animate-pulse" title={k.name}>
+                        <div className="text-xs font-bold text-amber-500 truncate leading-tight animate-pulse" title={k.name}>
                             🔔 {formatEuro(k.offenerEingang)} aufteilen!
                         </div>
                     ) : (
-                        <div className="text-[11px] uppercase font-medium text-slate-600 dark:text-slate-300 truncate leading-tight">{k.name}</div>
+                        <div className="text-xs uppercase font-medium text-slate-600 dark:text-slate-300 truncate leading-tight">{k.name}</div>
                     )}
                     <div className="flex items-baseline gap-2 whitespace-nowrap">
                         <span className="text-xl font-bold text-slate-900 dark:text-white leading-tight">{formatEuro(k.verfuegbar)}</span>
@@ -48,7 +49,7 @@ export const TaschengeldWidget: React.FC = () => {
             <h3 className="text-lg font-semibold text-slate-600 dark:text-slate-300 mb-1 uppercase tracking-wide truncate">Taschengeld</h3>
             <div className="flex-1 flex flex-col justify-around gap-1.5 min-h-0">{body}</div>
             {error && kinder && (
-                <p className="text-[11px] text-amber-500 truncate" title={error}>⚠ Nicht aktuell – Taschengeld nicht erreichbar</p>
+                <p className="text-xs text-amber-500 truncate" title={error}>⚠ Nicht aktuell – Taschengeld nicht erreichbar</p>
             )}
         </Link>
     );

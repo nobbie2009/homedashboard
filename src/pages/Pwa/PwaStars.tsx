@@ -126,7 +126,7 @@ export const PwaStars: React.FC = () => {
             <section className="bg-gradient-to-br from-yellow-100 to-amber-50 dark:from-yellow-900/20 dark:to-slate-800/40 rounded-2xl p-4 border border-yellow-300 dark:border-yellow-700/40 flex items-center gap-3">
                 <Gift className="w-7 h-7 text-yellow-500 flex-none" />
                 <div className="flex-1 min-w-0">
-                    <div className="text-[10px] uppercase tracking-widest text-yellow-700/80 dark:text-yellow-500/80 font-bold">
+                    <div className="text-xs uppercase tracking-widest text-yellow-700/80 dark:text-yellow-500/80 font-bold">
                         Belohnung
                     </div>
                     <div className="font-black truncate">
@@ -184,7 +184,7 @@ export const PwaStars: React.FC = () => {
                                     </div>
                                     <div className="text-right">
                                         <div className="text-yellow-500 font-bold tabular-nums">{v} ★</div>
-                                        <div className="text-[10px] text-slate-400">/ {target}</div>
+                                        <div className="text-xs text-slate-400">/ {target}</div>
                                     </div>
                                 </div>
                             );
@@ -320,7 +320,7 @@ export const PwaStars: React.FC = () => {
                                     <span className="font-semibold text-sm">{e.kidName}</span>
                                     <span className="text-slate-500 dark:text-slate-400 text-sm flex-1 truncate">{e.taskLabel}</span>
                                     <span className="text-yellow-500 font-bold text-sm tabular-nums">+{e.stars}★</span>
-                                    <span className="text-slate-400 text-[10px] w-20 text-right">{formatRelative(e.timestamp)}</span>
+                                    <span className="text-slate-400 text-xs w-20 text-right">{formatRelative(e.timestamp)}</span>
                                 </div>
                             );
                         })}

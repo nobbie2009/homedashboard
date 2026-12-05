@@ -71,7 +71,7 @@ export const CatCareWidget: React.FC<Props> = ({ variant = 'header', className }
             >
                 <Cat className={iconSize} />
                 {feedingTotal > 1 && (
-                    <span className="absolute -bottom-1 -right-1 bg-slate-900/90 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center border border-slate-700">
+                    <span className="absolute -bottom-1 -right-1 bg-slate-900/90 text-white text-xs font-bold rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center border border-slate-700">
                         {feedingCompletedToday}/{feedingTotal}
                     </span>
                 )}

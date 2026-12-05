@@ -144,28 +144,28 @@ const WeekView: React.FC = () => {
             />,
             headerActions
         )}
-        <div className="widget-card h-full flex flex-col bg-white/50 dark:bg-slate-900/50 text-slate-700 dark:text-slate-200">
+        <div className="ui-card widget-card h-full flex flex-col overflow-hidden text-slate-700 dark:text-slate-200">
             {/* Header */}
-            <div className="flex items-center justify-between p-4 border-b border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 backdrop-blur">
+            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 dark:border-slate-700">
                 <div className="flex items-center space-x-4">
-                    <h2 className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent">
-                        {format(weekStart, 'MMMM yyyy', { locale: de })}
+                    <h2 className="text-3xl font-bold text-slate-900 dark:text-white capitalize">
+                        {format(addDays(weekStart, 3), 'MMMM yyyy', { locale: de })}
                     </h2>
-                    <div className="flex bg-slate-200 dark:bg-slate-800 rounded-lg p-1 border border-slate-300 dark:border-slate-700">
-                        <button onClick={subWeek} className="p-1 hover:bg-slate-300 dark:hover:bg-slate-700 rounded transition-colors">
+                    <div className="flex gap-1">
+                        <button onClick={subWeek} className="ui-btn !px-3" aria-label="Woche zurück">
                             <ChevronLeft className="w-5 h-5" />
                         </button>
-                        <button onClick={goToToday} className="px-3 text-sm font-medium hover:bg-slate-300 dark:hover:bg-slate-700 rounded transition-colors mx-1">
+                        <button onClick={goToToday} className="ui-btn">
                             Heute
                         </button>
-                        <button onClick={addWeek} className="p-1 hover:bg-slate-300 dark:hover:bg-slate-700 rounded transition-colors">
+                        <button onClick={addWeek} className="ui-btn !px-3" aria-label="Woche vor">
                             <ChevronRight className="w-5 h-5" />
                         </button>
                     </div>
                     {loading && <span className="text-sm text-slate-400 dark:text-slate-500 animate-pulse">Lade...</span>}
                 </div>
-                <div className="flex items-center space-x-2 text-sm text-slate-500 dark:text-slate-400">
-                    <CalendarIcon className="w-4 h-4" />
+                <div className="flex items-center space-x-2 text-lg font-semibold text-slate-500 dark:text-slate-400">
+                    <CalendarIcon className="w-5 h-5" />
                     <span>KW {format(weekStart, 'w', { locale: de })}</span>
                 </div>
             </div>
@@ -173,9 +173,9 @@ const WeekView: React.FC = () => {
             {/* Calendar Grid */}
             <div className="flex-1 flex flex-col overflow-hidden">
                 {/* Day Headers */}
-                <div className="grid grid-cols-[60px_1fr] border-b border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 shrink-0">
-                    <div className="border-r border-slate-300 dark:border-slate-700"></div> {/* Time column header placeholder */}
-                    <div className="grid grid-cols-7 divide-x divide-slate-300 dark:divide-slate-700">
+                <div className="grid grid-cols-[60px_1fr] border-b border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-900/40 shrink-0">
+                    <div className="border-r border-slate-200 dark:border-slate-700"></div> {/* Time column header placeholder */}
+                    <div className="grid grid-cols-7 divide-x divide-slate-200 dark:divide-slate-700">
                         {weekDays.map(day => (
                             <div
                                 key={day.toString()}
@@ -204,17 +204,17 @@ const WeekView: React.FC = () => {
                 {/* Ganztägige Termine: eigenes Band über der Zeitachse, damit sie
                     das Raster nicht über 24 Stunden hinweg zudecken. */}
                 {allDayByDay.some(dayEvents => dayEvents.length > 0) && (
-                    <div className="grid grid-cols-[60px_1fr] border-b border-slate-300 dark:border-slate-700 bg-white/60 dark:bg-slate-900/60 shrink-0">
-                        <div className="border-r border-slate-300 dark:border-slate-700 flex items-center justify-center px-1 text-[9px] leading-tight uppercase text-center text-slate-400 dark:text-slate-500">
+                    <div className="grid grid-cols-[60px_1fr] border-b border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/30 shrink-0">
+                        <div className="border-r border-slate-200 dark:border-slate-700 flex items-center justify-center px-1 text-xs leading-tight uppercase text-center text-slate-400 dark:text-slate-500">
                             Ganztägig
                         </div>
-                        <div className="grid grid-cols-7 divide-x divide-slate-300 dark:divide-slate-700">
+                        <div className="grid grid-cols-7 divide-x divide-slate-200 dark:divide-slate-700">
                             {allDayByDay.map((dayEvents, idx) => (
                                 <div key={weekDays[idx].toString()} className="p-1 space-y-1 min-h-[28px]">
                                     {dayEvents.map(event => (
                                         <div
                                             key={event.id}
-                                            className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-white truncate shadow-sm"
+                                            className="rounded px-1.5 py-0.5 text-xs font-semibold text-white truncate shadow-sm"
                                             style={{ backgroundColor: event.color || '#3b82f6' }}
                                             title={event.title}
                                         >
@@ -232,7 +232,7 @@ const WeekView: React.FC = () => {
                     <div className="grid grid-cols-[60px_1fr] min-h-[1440px]"> {/* 24 * 60px */}
 
                         {/* Time Column */}
-                        <div className="border-r border-slate-300 dark:border-slate-700 bg-white/30 dark:bg-slate-900/30">
+                        <div className="border-r border-slate-200 dark:border-slate-700 bg-white/30 dark:bg-slate-900/30">
                             {Array.from({ length: 24 }).map((_, i) => (
                                 <div
                                     key={i}
@@ -284,7 +284,7 @@ const WeekView: React.FC = () => {
                                                 <div className="font-bold text-white drop-shadow-md whitespace-normal break-words leading-tight">
                                                     {event.title}
                                                 </div>
-                                                <div className="text-white/90 truncate text-[10px] mt-0.5">
+                                                <div className="text-white/90 truncate text-xs mt-0.5">
                                                     {format(event.start, 'HH:mm')} - {format(event.end, 'HH:mm')}
                                                 </div>
                                             </div>

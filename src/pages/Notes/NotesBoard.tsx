@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Skeleton } from '../../components/Skeleton';
 import { format } from 'date-fns';
 import clsx from 'clsx';
 // import { Plus } from 'lucide-react'; // Disable add button for now
@@ -100,8 +101,8 @@ const NotesBoard: React.FC = () => {
 
     return (
         <div className="h-full flex flex-col">
-            <div className="flex justify-between items-center mb-6 pl-2">
-                <h2 className="text-3xl font-bold bg-gradient-to-r from-yellow-400 to-orange-500 bg-clip-text text-transparent">
+            <div className="flex justify-between items-center mb-4 pl-1">
+                <h2 className="text-3xl font-bold text-slate-900 dark:text-white">
                     Familien-Board
                 </h2>
                 {/* 
@@ -116,8 +117,8 @@ const NotesBoard: React.FC = () => {
 
             <div className="flex-1 overflow-y-auto pb-20 custom-scrollbar">
                 {loading && notes.length === 0 ? (
-                    <div className="flex items-center justify-center h-40 text-slate-500 dark:text-slate-400">
-                        Lade Notizen aus Notion...
+                    <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))' }}>
+                        {[0, 1, 2, 3, 4, 5].map(i => <Skeleton key={i} className="h-40 rounded-2xl" />)}
                     </div>
                 ) : error ? (
                     <div className="flex flex-col items-center justify-center h-40 text-red-400 space-y-2">

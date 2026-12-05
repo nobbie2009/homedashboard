@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { confirmDialog } from '../../components/ui/ConfirmDialog';
 import { v4 as uuidv4 } from 'uuid';
 import { Plus, Trash2, Edit2, Save, Star, Check } from 'lucide-react';
 import { useConfig } from '../../contexts/ConfigContext';
@@ -61,8 +62,8 @@ export const PwaChores: React.FC = () => {
         setEditing(null);
     };
 
-    const deleteTask = (id: string) => {
-        if (!confirm('Aufgabe wirklich löschen?')) return;
+    const deleteTask = async (id: string) => {
+        if (!await confirmDialog('Aufgabe wirklich löschen?', { danger: true })) return;
         saveTasks(tasks.filter(t => t.id !== id));
     };
 
@@ -324,7 +325,7 @@ const ChoreEditor: React.FC<EditorProps> = ({ task, kids, onChange, onSave, onCa
                                 }`}
                             >
                                 {'★'.repeat(d)}
-                                <span className="text-[10px] ml-1 text-slate-400">
+                                <span className="text-xs ml-1 text-slate-400">
                                     {d === 1 ? 'Leicht' : d === 2 ? 'Mittel' : 'Schwer'}
                                 </span>
                             </button>

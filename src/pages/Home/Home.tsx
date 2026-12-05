@@ -1,4 +1,6 @@
 import React from 'react';
+import { useOutletContext } from 'react-router-dom';
+import type { LayoutOutletContext } from '../../components/layout/MainLayout';
 import { useConfig } from '../../contexts/ConfigContext';
 import { FlightRadarWidget } from '../../components/widgets/FlightRadarWidget';
 import { CameraWidget } from '../../components/widgets/CameraWidget';
@@ -40,10 +42,23 @@ const renderWidget = (id: WidgetId, zone: Zone, catEnabled: boolean): React.Reac
     }
 };
 
+/** Nachtmodus: nur Uhr, Wetter und die Termine von heute – groß und ruhig. */
+const NightHome: React.FC = () => (
+    <div className="h-full flex gap-6 min-h-0 text-slate-100">
+        <div className="w-[38%] flex-shrink-0 flex flex-col justify-center gap-10 px-6">
+            <div className="h-48"><ClockWidget /></div>
+            <WeatherWidget />
+        </div>
+        <div className="flex-1 min-w-0 h-full"><TimelineWidget /></div>
+    </div>
+);
+
 const SIDEBAR_FLEX = { s: '0 0 auto', m: '1 1 0', l: '2 1 0' } as const;
 
 export const Home: React.FC = () => {
     const { config } = useConfig();
+    const outlet = useOutletContext<LayoutOutletContext | undefined>();
+    if (outlet?.night) return <NightHome />;
     const layout = normalizeLayout(config);
     const catEnabled = !!config.catCare?.enabled;
     const sidebar = layout.sidebar.filter(s => s.enabled && (s.id !== 'catcare' || catEnabled));

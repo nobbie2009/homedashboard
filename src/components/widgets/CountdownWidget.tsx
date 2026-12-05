@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { Skeleton } from '../../components/Skeleton';
 import { differenceInSeconds, format } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { useGoogleEvents } from '../../hooks/useGoogleEvents';
@@ -42,10 +43,10 @@ export const CountdownWidget: React.FC = () => {
     if (loading && !nextEvent) {
         return (
             <div
-                className="widget-card flex flex-col items-center justify-center p-4 bg-slate-200/50 dark:bg-slate-800/50 rounded-xl border border-slate-300 dark:border-slate-700 h-full text-slate-400 dark:text-slate-500 animate-pulse cursor-pointer select-none"
+                className="widget-card flex flex-col items-center justify-center p-4 bg-slate-200/50 dark:bg-slate-800/50 rounded-xl border border-slate-300 dark:border-slate-700 h-full text-slate-400 dark:text-slate-500 cursor-pointer select-none"
                 onClick={() => setShowKatWarn(true)}
             >
-                <span className="text-lg">Lade Termine...</span>
+                <Skeleton className="h-10 w-2/3" /><Skeleton className="h-5 w-1/2 mt-3" />
             </div>
         );
     }
@@ -102,7 +103,7 @@ export const CountdownWidget: React.FC = () => {
                             <span className={`text-4xl font-black tabular-nums leading-none ${seg.accent ? 'text-blue-400' : 'text-slate-900 dark:text-white'}`}>
                                 {String(seg.value).padStart(2, '0')}
                             </span>
-                            <span className="text-[10px] text-slate-400 dark:text-slate-500 uppercase mt-1 tracking-wide">{seg.label}</span>
+                            <span className="text-xs text-slate-400 dark:text-slate-500 uppercase mt-1 tracking-wide">{seg.label}</span>
                         </div>
                     </React.Fragment>
                 ))}
@@ -112,11 +113,11 @@ export const CountdownWidget: React.FC = () => {
                 <div className="text-base font-bold text-slate-900 dark:text-white truncate leading-tight" style={{ color: nextEvent.color || undefined }}>
                     {nextEvent.title}
                 </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                     {format(nextEvent.start, days > 0 ? 'EEEE, HH:mm' : "'um' HH:mm", { locale: de })}
                 </div>
                 {nextEvent.location && (
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
                         📍 {nextEvent.location}
                     </div>
                 )}

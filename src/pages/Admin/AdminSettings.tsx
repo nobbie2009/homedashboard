@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { confirmDialog, showAlert } from '../../components/ui/ConfirmDialog';
 import { useKiosk } from '../../contexts/KioskContext';
 import { useConfig, CalendarScope, CalendarSettings } from '../../contexts/ConfigContext';
 import { useSecurity } from '../../contexts/SecurityContext';
@@ -8,6 +9,9 @@ import PrinterAdmin from './PrinterAdmin';
 import LageAdmin from './LageAdmin';
 import TaschengeldAdmin from './TaschengeldAdmin';
 import DashboardLayoutAdmin from './DashboardLayoutAdmin';
+import { NavigationAdmin, NightModeAdmin } from './NavigationAdmin';
+import { SystemInfo } from './SystemInfo';
+import { SmartHomeAdmin } from './SmartHomeAdmin';
 // import clsx from 'clsx';
 
 import { getApiUrl } from '../../utils/api';
@@ -86,8 +90,8 @@ const DeviceList = () => {
         }).then(() => fetchDevices());
     };
 
-    const deleteDevice = (id: string) => {
-        if (!confirm("Gerät wircklich löschen?")) return;
+    const deleteDevice = async (id: string) => {
+        if (!await confirmDialog("Gerät wirklich löschen?", { danger: true })) return;
         fetch(`${API_URL}/api/auth/device/${id}`, {
             method: 'DELETE',
             headers: { 'x-device-id': deviceId }
@@ -256,7 +260,7 @@ const AdminSettings: React.FC = () => {
             document.body.removeChild(a);
         } catch (e) {
             console.error(e);
-            alert('Fehler beim Exportieren der Einstellungen.');
+            showAlert('Fehler beim Exportieren der Einstellungen.');
         }
     };
 
@@ -277,14 +281,14 @@ const AdminSettings: React.FC = () => {
                     body: JSON.stringify(json)
                 });
                 if (res.ok) {
-                    alert('Einstellungen erfolgreich importiert. Seite wird neu geladen.');
+                    await showAlert('Einstellungen erfolgreich importiert. Seite wird neu geladen.');
                     window.location.reload();
                 } else {
-                    alert('Fehler beim Importieren.');
+                    showAlert('Fehler beim Importieren.');
                 }
             } catch (err) {
                 console.error(err);
-                alert('Ungültige Datei.');
+                showAlert('Ungültige Datei.');
             }
         };
         reader.readAsText(file);
@@ -302,12 +306,12 @@ const AdminSettings: React.FC = () => {
                 window.location.reload();
             }, 500);
         } catch (e) {
-            alert('Fehler beim Leeren des Caches');
+            showAlert('Fehler beim Leeren des Caches');
         }
     };
 
     const handleSystemUpdate = async () => {
-        if (!confirm("System aktualisieren (Git Pull)?")) return;
+        if (!await confirmDialog("System aktualisieren (Git Pull)?")) return;
         try {
             const res = await fetch(`${API_URL}/api/system/update`, { method: 'POST', headers: { 'x-device-id': deviceId } });
             const data = await res.json();
@@ -316,13 +320,13 @@ const AdminSettings: React.FC = () => {
                 const msg = data.note
                     ? `Update erfolgreich!\n${data.output}\n\nHinweis: ${data.note}`
                     : `Update erfolgreich!\n${data.output}`;
-                alert(msg);
+                await showAlert(msg);
                 window.location.reload();
             } else {
-                alert(`Update fehlgeschlagen:\n${data.details}\n\nOutput:\n${data.output}`);
+                showAlert(`Update fehlgeschlagen:\n${data.details}\n\nOutput:\n${data.output}`);
             }
         } catch (e) {
-            alert('Fehler beim Verbinden zum Server für Update.');
+            showAlert('Fehler beim Verbinden zum Server für Update.');
         }
     };
 
@@ -399,6 +403,8 @@ const AdminSettings: React.FC = () => {
                 {activeTab === 'ansicht' && (
                     <div className="space-y-8">
                         <DashboardLayoutAdmin />
+                        <NavigationAdmin />
+                        <NightModeAdmin />
 
                         <section>
                             <h3 className="text-xl font-semibold text-slate-600 dark:text-slate-300 mb-4">Anzeigeoptionen</h3>
@@ -1342,8 +1348,8 @@ const AdminSettings: React.FC = () => {
                                 )}
 
                                 <button
-                                    onClick={() => {
-                                        if (!confirm('Sterne wirklich zurücksetzen?')) return;
+                                    onClick={async () => {
+                                        if (!await confirmDialog('Sterne wirklich zurücksetzen?', { danger: true })) return;
                                         updateConfig({
                                             rewards: {
                                                 ...config.rewards!,
@@ -1673,10 +1679,11 @@ const AdminSettings: React.FC = () => {
                                     className="bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded w-full px-3 py-2 text-slate-900 dark:text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
                                 />
                                 <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
-                                    Diese URL wird auf der "Home" Seite als Vollbild (Iframe) angezeigt.
+                                    Wird auf der Seite „SmartHome“ als Reiter „HA-Dashboard“ angezeigt.
                                 </p>
                             </div>
                         </section>
+                        <SmartHomeAdmin />
                         <LageAdmin part="ha" />
                     </div>
                 )}
@@ -1919,6 +1926,7 @@ const AdminSettings: React.FC = () => {
                 {/* 7. SYSTEM */}
                 {activeTab === 'system' && (
                     <div className="space-y-8">
+                            <SystemInfo />
                             <section className="bg-slate-200/30 dark:bg-slate-800/30 p-6 rounded-xl border border-slate-300 dark:border-slate-700">
                                 <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
                                     <Shield className="w-5 h-5 text-blue-400" />
@@ -2061,12 +2069,12 @@ const AdminSettings: React.FC = () => {
                                                     headers: { 'x-device-id': deviceId }
                                                 });
                                                 if (res.ok) {
-                                                    alert('Album-Cache wurde geleert.');
+                                                    showAlert('Album-Cache wurde geleert.');
                                                 } else {
-                                                    alert('Fehler beim Leeren des Caches.');
+                                                    showAlert('Fehler beim Leeren des Caches.');
                                                 }
                                             } catch {
-                                                alert('Server nicht erreichbar.');
+                                                showAlert('Server nicht erreichbar.');
                                             }
                                         }}
                                         className="w-full py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-900 dark:text-white rounded-lg font-medium transition border border-slate-400 dark:border-slate-600"

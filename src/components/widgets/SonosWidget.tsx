@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { Skeleton } from '../../components/Skeleton';
 import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Music } from 'lucide-react';
 import { getApiUrl } from '../../utils/api';
 import { useSecurity } from '../../contexts/SecurityContext';
@@ -103,7 +104,7 @@ export const SonosWidget: React.FC = () => {
     if (loading) {
         return (
             <div className="widget-card bg-white dark:bg-slate-900 rounded-2xl p-3 h-full flex items-center justify-center border border-slate-200 dark:border-slate-800">
-                <div className="animate-pulse text-slate-400 text-sm">Sonos laden...</div>
+                <div className="w-full flex items-center gap-3"><Skeleton className="w-14 h-14 rounded-lg" /><div className="flex-1 space-y-2"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-4 w-1/2" /></div></div>
             </div>
         );
     }
@@ -127,7 +128,7 @@ export const SonosWidget: React.FC = () => {
                     {activeSpeaker.name}
                 </div>
                 {speakers.length > 1 && (
-                    <div className="text-[10px] text-slate-400 dark:text-slate-500">
+                    <div className="text-xs text-slate-400 dark:text-slate-500">
                         {speakers.length} Speaker
                     </div>
                 )}

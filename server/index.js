@@ -30,6 +30,7 @@ import * as notfall from './notfall.js';
 import { fetchNinaDetail as ninaDetailFetch } from './lageSources.js';
 import * as vorrat from './vorrat.js';
 import * as taschengeld from './taschengeld.js';
+import * as smarthome from './smarthome.js';
 import { Readable } from 'stream';
 
 const app = express();
@@ -2126,6 +2127,44 @@ app.post('/api/lage/ha/check', async (req, res) => {
         res.json({ success: true, message, entities: found });
     } catch (e) {
         res.status(502).json({ success: false, error: e.message });
+    }
+});
+
+// --- SMARTHOME-KACHELN ---
+// Auswahl in den Einstellungen: alle passenden Entities (nur lesend).
+app.get('/api/smarthome/entities', async (req, res) => {
+    try {
+        res.json({ entities: smarthome.listSelectable(await lage.ha.getStates()) });
+    } catch (e) {
+        res.status(502).json({ error: e.message });
+    }
+});
+
+// Zustände der konfigurierten Kacheln.
+app.get('/api/smarthome/states', async (req, res) => {
+    try {
+        const ids = smarthome.configuredIds(appConfig);
+        if (!ids.size) return res.json({ states: [] });
+        const all = await lage.ha.getStates();
+        res.json({ states: all.filter(s => ids.has(s.entity_id)).map(smarthome.summarize) });
+    } catch (e) {
+        res.status(502).json({ error: e.message });
+    }
+});
+
+// Schalten: nur Entities, die als Kachel eingerichtet sind.
+app.post('/api/smarthome/action', async (req, res) => {
+    try {
+        const { entity_id, action, value } = req.body || {};
+        if (!smarthome.configuredIds(appConfig).has(entity_id)) {
+            return res.status(403).json({ error: 'Gerät ist nicht als Kachel freigegeben' });
+        }
+        const { service, data } = smarthome.serviceFor(entity_id, action, value);
+        await lage.ha.callService(service, data);
+        const s = await lage.ha.getState(entity_id).catch(() => null);
+        res.json({ success: true, state: s ? smarthome.summarize(s) : null });
+    } catch (e) {
+        res.status(400).json({ error: e.message });
     }
 });
 

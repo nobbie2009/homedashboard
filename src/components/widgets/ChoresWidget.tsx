@@ -48,7 +48,7 @@ export const ChoresWidget: React.FC = () => {
                                         </div>
                                     ))
                                 ) : (
-                                    <span className="text-slate-400 dark:text-slate-500 text-[10px] italic ml-2">Frei!</span>
+                                    <span className="text-slate-400 dark:text-slate-500 text-xs italic ml-2">Frei!</span>
                                 )}
                             </div>
                         </div>

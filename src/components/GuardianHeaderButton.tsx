@@ -137,7 +137,7 @@ export const GuardianHeaderButton: React.FC = () => {
                         </div>
 
                         {snapshot?.entityId && (
-                            <div className="mt-4 text-[11px] text-slate-400 font-mono">
+                            <div className="mt-4 text-xs text-slate-400 font-mono">
                                 {snapshot.entityId}{snapshot.autoDetected ? ' (automatisch gefunden)' : ''}
                                 {snapshot.modeEntityId ? ` · ${snapshot.modeEntityId}` : ''}
                                 {snapshot.error && level !== null ? ` · ${snapshot.error}` : ''}
