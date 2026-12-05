@@ -174,6 +174,7 @@ export interface AppConfig {
             countdown?: boolean;
             moon?: boolean;
             chores?: boolean;
+            taschengeld?: boolean;
             sonos?: boolean;
         };
     };

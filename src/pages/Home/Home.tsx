@@ -11,6 +11,7 @@ import { CountdownWidget } from '../../components/widgets/CountdownWidget';
 import { MoonWidget } from '../../components/widgets/MoonWidget';
 import { WeekWidget } from '../../components/widgets/WeekWidget';
 import { SonosWidget } from '../../components/widgets/SonosWidget';
+import { TaschengeldWidget } from '../../components/widgets/TaschengeldWidget';
 
 /**
  * Untere Kachelreihe. `weight` steuert die Spaltenbreite relativ zueinander —
@@ -26,6 +27,7 @@ const BOTTOM_WIDGETS = [
     { key: 'countdown', weight: 1.4, render: () => <CountdownWidget /> },
     { key: 'moon', weight: 1.0, render: () => <MoonWidget /> },
     { key: 'chores', weight: 2.1, render: () => <ChoresWidget /> },
+    { key: 'taschengeld', weight: 2.2, render: () => <TaschengeldWidget /> },
     { key: 'sonos', weight: 1.8, render: () => <SonosWidget /> },
     { key: 'flights', weight: 1.8, render: () => <FlightRadarWidget /> },
 ] as const;
@@ -42,6 +44,7 @@ export const Home: React.FC = () => {
         countdown: config.dashboard?.widgets?.countdown !== false,
         moon: config.dashboard?.widgets?.moon !== false,
         chores: config.dashboard?.widgets?.chores !== false,
+        taschengeld: config.dashboard?.widgets?.taschengeld !== false,
         sonos: config.dashboard?.widgets?.sonos !== false,
         // Bestehender Schalter im Flugradar-Abschnitt bleibt maßgeblich.
         flights: config.flights?.showOnDashboard !== false,

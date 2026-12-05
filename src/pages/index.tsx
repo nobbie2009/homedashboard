@@ -15,3 +15,4 @@ export { default as PwaApp } from './Pwa/PwaApp';
 export { default as CamerasView } from './Cameras/CamerasView';
 export { default as LageBoardView } from './LageBoard/LageBoardView';
 export { default as NotfallView } from './Notfall/NotfallView';
+export { default as TaschengeldView } from './Taschengeld/TaschengeldView';
