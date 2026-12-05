@@ -1,94 +1,84 @@
 import React from 'react';
 import { useConfig } from '../../contexts/ConfigContext';
 import { FlightRadarWidget } from '../../components/widgets/FlightRadarWidget';
-import { UnifiedHeaderWidget } from '../../components/widgets/UnifiedHeaderWidget';
-import { AgendaWidget } from '../../components/widgets/AgendaWidget';
 import { CameraWidget } from '../../components/widgets/CameraWidget';
 import { RainRadarWidget } from '../../components/widgets/RainRadarWidget';
 import { ChoresWidget } from '../../components/widgets/ChoresWidget';
-
 import { CountdownWidget } from '../../components/widgets/CountdownWidget';
 import { MoonWidget } from '../../components/widgets/MoonWidget';
-import { WeekWidget } from '../../components/widgets/WeekWidget';
 import { SonosWidget } from '../../components/widgets/SonosWidget';
 import { TaschengeldWidget } from '../../components/widgets/TaschengeldWidget';
+import { CatCareWidget } from '../../components/widgets/CatCareWidget';
+import { ClockWidget } from '../../components/dashboard/ClockWidget';
+import { WeatherWidget } from '../../components/dashboard/WeatherWidget';
+import { TimelineWidget } from '../../components/dashboard/TimelineWidget';
+import { NextDaysWidget } from '../../components/dashboard/NextDaysWidget';
+import { normalizeLayout, packMain, SIDEBAR_WIDTH, WidgetId, Zone } from '../../components/dashboard/layout';
 
 /**
- * Untere Kachelreihe. `weight` steuert die Spaltenbreite relativ zueinander —
- * inhaltsreiche Kacheln (Aufgaben, Kamera) bekommen mehr Platz als schmale
- * Statusanzeigen. Abgeschaltete Kacheln fallen komplett heraus, die
- * verbleibenden verteilen die Breite neu; so wird die Reihe nie enger als
- * nötig.
+ * Inhalt je Widget und Ort. In der dunklen Seitenleiste stehen Uhr, Wetter
+ * und Katze ohne eigene Karte; im Raster bekommen sie eine.
  */
-const BOTTOM_WIDGETS = [
-    // Kamera ~16:9 bei 12rem Zeilenhöhe; Countdown breit genug für drei
-    // Zifferngruppen, Mondphase als schmalste Kachel.
-    { key: 'camera', weight: 1.9, render: () => <CameraWidget /> },
-    { key: 'countdown', weight: 1.4, render: () => <CountdownWidget /> },
-    { key: 'moon', weight: 1.0, render: () => <MoonWidget /> },
-    { key: 'chores', weight: 2.1, render: () => <ChoresWidget /> },
-    { key: 'taschengeld', weight: 2.2, render: () => <TaschengeldWidget /> },
-    { key: 'sonos', weight: 1.8, render: () => <SonosWidget /> },
-    { key: 'flights', weight: 1.8, render: () => <FlightRadarWidget /> },
-] as const;
+const renderWidget = (id: WidgetId, zone: Zone, catEnabled: boolean): React.ReactNode => {
+    const plain = (node: React.ReactNode) => zone === 'sidebar'
+        ? node
+        : <div className="widget-card w-full h-full p-5 rounded-2xl bg-white/80 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 overflow-hidden flex items-center">{node}</div>;
+    switch (id) {
+        case 'clock': return plain(<ClockWidget />);
+        case 'weather': return plain(<WeatherWidget />);
+        case 'catcare': return catEnabled ? plain(<CatCareWidget variant="header" />) : null;
+        case 'radar': return <RainRadarWidget />;
+        case 'today': return <TimelineWidget />;
+        case 'nextDays': return <NextDaysWidget />;
+        case 'chores': return <ChoresWidget />;
+        case 'countdown': return <CountdownWidget />;
+        case 'camera': return <CameraWidget />;
+        case 'taschengeld': return <TaschengeldWidget />;
+        case 'moon': return <MoonWidget />;
+        case 'sonos': return <SonosWidget />;
+        case 'flights': return <FlightRadarWidget />;
+    }
+};
+
+const SIDEBAR_FLEX = { s: '0 0 auto', m: '1 1 0', l: '2 1 0' } as const;
 
 export const Home: React.FC = () => {
     const { config } = useConfig();
-    // Ohne Termine heute wäre ein Drittel der Fläche leer — dann darf die
-    // Wochenübersicht den Platz übernehmen.
-    const [todayEmpty, setTodayEmpty] = React.useState(false);
-    const handleTodayEmpty = React.useCallback((empty: boolean) => setTodayEmpty(empty), []);
-
-    const visibility: Record<string, boolean> = {
-        camera: config.dashboard?.widgets?.camera !== false,
-        countdown: config.dashboard?.widgets?.countdown !== false,
-        moon: config.dashboard?.widgets?.moon !== false,
-        chores: config.dashboard?.widgets?.chores !== false,
-        taschengeld: config.dashboard?.widgets?.taschengeld !== false,
-        sonos: config.dashboard?.widgets?.sonos !== false,
-        // Bestehender Schalter im Flugradar-Abschnitt bleibt maßgeblich.
-        flights: config.flights?.showOnDashboard !== false,
-    };
-
-    const bottomWidgets = BOTTOM_WIDGETS.filter(w => visibility[w.key]);
-    const bottomColumns = bottomWidgets.map(w => `${w.weight}fr`).join(' ');
+    const layout = normalizeLayout(config);
+    const catEnabled = !!config.catCare?.enabled;
+    const sidebar = layout.sidebar.filter(s => s.enabled && (s.id !== 'catcare' || catEnabled));
+    const { placed, rows } = packMain(layout.main);
 
     return (
-        <div className="grid grid-cols-1 grid-rows-[auto_1fr_auto] gap-4 h-full">
-            {/* Kopfzeile: Uhr, Wetter, Warnungen, Datum */}
-            <div className="h-40">
-                <UnifiedHeaderWidget />
-            </div>
-
-            {/* Hauptreihe: Heute | Woche | Regenradar */}
-            <div
-                className="grid gap-4 overflow-hidden h-full transition-[grid-template-columns] duration-500"
-                style={{ gridTemplateColumns: todayEmpty ? '0.65fr 1.6fr 1fr' : '1fr 1.15fr 1fr' }}
-            >
-                <div className="overflow-hidden">
-                    <AgendaWidget onEmptyChange={handleTodayEmpty} />
-                </div>
-                <div className="overflow-hidden">
-                    <WeekWidget />
-                </div>
-                <div className="overflow-hidden">
-                    <RainRadarWidget />
-                </div>
-            </div>
-
-            {/* Untere Reihe: konfigurierbare Kacheln */}
-            {bottomWidgets.length > 0 && (
-                <div
-                    className="h-48 grid gap-4"
-                    style={{ gridTemplateColumns: bottomColumns }}
+        <div className="h-full flex gap-4 min-h-0">
+            {sidebar.length > 0 && (
+                <aside
+                    className="flex-shrink-0 h-full flex flex-col gap-5 rounded-2xl bg-slate-900 dark:bg-slate-800/70 text-slate-100 p-6 overflow-hidden border border-slate-800 dark:border-slate-700"
+                    style={{ width: SIDEBAR_WIDTH[layout.sidebarWidth || 'normal'] }}
                 >
-                    {bottomWidgets.map(widget => (
-                        <div key={widget.key} className="overflow-hidden h-full">
-                            {widget.render()}
+                    {sidebar.map(s => (
+                        <div key={s.id} className="min-h-0 flex overflow-hidden rounded-xl" style={{ flex: SIDEBAR_FLEX[s.size || 'm'], minHeight: s.size === 's' ? undefined : 120 }}>
+                            <div className="w-full h-full">{renderWidget(s.id, 'sidebar', catEnabled)}</div>
+                        </div>
+                    ))}
+                </aside>
+            )}
+            <div className="flex-1 min-w-0 h-full overflow-y-auto custom-scrollbar">
+                <div
+                    className="grid gap-4 h-full"
+                    style={{
+                        gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                        gridTemplateRows: `repeat(${Math.max(rows, 1)}, minmax(150px, 1fr))`,
+                    }}
+                >
+                    {placed.map(p => (
+                        <div key={p.slot.id} className="min-w-0 min-h-0 overflow-hidden"
+                            style={{ gridColumn: `${p.col + 1} / span ${p.w}`, gridRow: `${p.row + 1} / span ${p.h}` }}>
+                            {renderWidget(p.slot.id, 'main', catEnabled)}
                         </div>
                     ))}
                 </div>
-            )}
+            </div>
         </div>
     );
 };
