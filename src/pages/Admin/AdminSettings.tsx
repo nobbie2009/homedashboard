@@ -2,12 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { useKiosk } from '../../contexts/KioskContext';
 import { useConfig, CalendarScope, CalendarSettings } from '../../contexts/ConfigContext';
 import { useSecurity } from '../../contexts/SecurityContext';
-import { Lock, Save, Calendar as CalendarIcon, CheckCircle, Upload, Download, Smartphone, Trash2, Shield, ShieldAlert, ClipboardCheck, Plus, Cake, RefreshCw, Server, GitBranch, Database, Keyboard, Trophy, Star, Image, Cat, StickyNote, X, Droplets, Wrench, Music } from 'lucide-react';
+import { Lock, Save, Calendar as CalendarIcon, CheckCircle, Upload, Download, Smartphone, Trash2, Shield, ShieldAlert, ClipboardCheck, Plus, Cake, RefreshCw, Server, GitBranch, Database, Keyboard, Trophy, Star, Image, Cat, StickyNote, X, Droplets, Wrench, Music, PiggyBank } from 'lucide-react';
 import { IconMap, ChoreIcon } from '../../components/ChoreIcon';
 import BathroomAdmin from './BathroomAdmin';
 import HouseholdAdmin from './HouseholdAdmin';
 import PrinterAdmin from './PrinterAdmin';
 import LageAdmin from './LageAdmin';
+import TaschengeldAdmin from './TaschengeldAdmin';
 // import clsx from 'clsx';
 
 import { getApiUrl } from '../../utils/api';
@@ -140,6 +141,7 @@ const AdminSettings: React.FC = () => {
         { id: 'haushalt', label: 'Haushalt', icon: Wrench },
         { id: 'katze', label: 'Katze & Notiz', icon: Cat },
         { id: 'lage', label: 'Lage-Index', icon: ShieldAlert },
+        { id: 'taschengeld', label: 'Taschengeld', icon: PiggyBank },
         { id: 'zugangsdaten', label: 'Zugangsdaten', icon: Lock },
         { id: 'ansicht', label: 'Ansicht', icon: CheckCircle }, // Reusing CheckCircle as generic icon for View
         { id: 'extern', label: 'Externe Daten', icon: Upload }, // Reusing Upload/Download/Server equivalent
@@ -796,6 +798,7 @@ const AdminSettings: React.FC = () => {
                                     { id: 'countdown', label: 'Nächstes Event' },
                                     { id: 'moon', label: 'Mondphase' },
                                     { id: 'chores', label: 'Aufgaben' },
+                                    { id: 'taschengeld', label: 'Taschengeld' },
                                     { id: 'sonos', label: 'Sonos' },
                                 ].map(widget => {
                                     const widgets = config.dashboard?.widgets || {};
@@ -1988,6 +1991,10 @@ const AdminSettings: React.FC = () => {
                 {/* LAGE-INDEX TAB */}
                 {activeTab === 'lage' && (
                     <LageAdmin />
+                )}
+
+                {activeTab === 'taschengeld' && (
+                    <TaschengeldAdmin />
                 )}
 
                 {/* HAUSHALT TAB */}
