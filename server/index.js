@@ -30,6 +30,7 @@ import * as frigate from './frigate.js';
 import * as notfall from './notfall.js';
 import { fetchNinaDetail as ninaDetailFetch } from './lageSources.js';
 import * as vorrat from './vorrat.js';
+import * as taschengeld from './taschengeld.js';
 import { Readable } from 'stream';
 
 const app = express();
@@ -2359,6 +2360,35 @@ app.post('/api/lage/test-action', async (req, res) => {
         res.json({ success: true, info });
     } catch (e) {
         res.status(502).json({ error: e.message });
+    }
+});
+
+// Taschengeld-App: Kachel-Daten (Schlüssel bleibt auf dem Server, 30 s Cache für mehrere Tablets)
+let taschengeldCache = { at: 0, data: null };
+app.get('/api/taschengeld/uebersicht', async (req, res) => {
+    if (!taschengeld.credentialStatus().configured) return res.status(503).json({ configured: false });
+    try {
+        if (!taschengeldCache.data || Date.now() - taschengeldCache.at > 30000) {
+            const kinder = await taschengeld.fetchUebersicht();
+            taschengeldCache = { at: Date.now(), data: { kinder, stand: new Date().toISOString() } };
+        }
+        res.json(taschengeldCache.data);
+    } catch (e) {
+        res.status(502).json({ configured: true, error: e.message });
+    }
+});
+
+app.get('/api/taschengeld/zugang', (req, res) => {
+    res.json(taschengeld.credentialStatus());
+});
+
+app.post('/api/taschengeld/zugang', (req, res) => {
+    try {
+        taschengeld.saveCredentials({ url: req.body?.url, key: req.body?.key });
+        taschengeldCache = { at: 0, data: null };
+        res.json(taschengeld.credentialStatus());
+    } catch (e) {
+        res.status(500).json({ error: e.message });
     }
 });
 
