@@ -27,7 +27,7 @@ export const FlightRadarWidget: React.FC = () => {
                     <span className="text-sm font-bold text-slate-700 dark:text-slate-200">Flugradar</span>
                 </div>
                 {flights.length > 0 && (
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-600 dark:bg-sky-500/20 dark:text-sky-300 tabular-nums">
+                    <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-600 dark:bg-sky-500/20 dark:text-sky-300 tabular-nums">
                         {flights.length}
                     </span>
                 )}

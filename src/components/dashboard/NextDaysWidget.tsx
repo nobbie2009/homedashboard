@@ -1,4 +1,5 @@
 import React from 'react';
+import { Skeleton } from '../../components/Skeleton';
 import { addDays, format, isTomorrow } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { Cake } from 'lucide-react';
@@ -16,7 +17,7 @@ export const NextDaysWidget: React.FC = () => {
         <div className="widget-card w-full h-full flex flex-col p-4 rounded-2xl bg-white/80 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 overflow-hidden">
             <h3 className="text-lg font-bold mb-2 text-slate-600 dark:text-slate-300">Die nächsten Tage</h3>
             {error ? <div className="text-sm text-red-500">Fehler: {error}</div>
-                : loading && events.length === 0 ? <div className="text-sm text-slate-400 animate-pulse">Lade …</div>
+                : loading && events.length === 0 ? <div className="flex gap-3 h-full">{[0, 1, 2, 3].map(i => <Skeleton key={i} className="flex-1 h-full min-h-[80px] rounded-xl" />)}</div>
                 : (
                     <div className="flex-1 min-h-0 grid gap-2 overflow-y-auto custom-scrollbar" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gridAutoRows: 'min-content' }}>
                         {days.map(({ day, list }) => (

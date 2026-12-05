@@ -1,4 +1,5 @@
 import React from 'react';
+import { Skeleton } from '../../components/Skeleton';
 import { Cloud, CloudRain, Sun, CloudSnow, CloudLightning, CloudFog, AlertTriangle } from 'lucide-react';
 import { useWeather, weatherDescription } from '../../hooks/useWeather';
 
@@ -15,7 +16,9 @@ export const WeatherIcon: React.FC<{ code: number; className?: string }> = ({ co
 export const WeatherWidget: React.FC = () => {
     const { weather, alerts, loading } = useWeather();
     if (!weather) {
-        return <div className="text-sm opacity-60 animate-pulse">{loading ? 'Lade Wetter …' : 'Wetter nicht verfügbar'}</div>;
+        return loading
+            ? <div className="space-y-2 w-full"><Skeleton className="h-10 w-1/2 !bg-slate-500/30" /><Skeleton className="h-4 w-3/4 !bg-slate-500/30" /></div>
+            : <div className="text-base opacity-70">Wetter nicht verfügbar</div>;
     }
     const events = Array.from(new Set(alerts.map(a => a.event_de || a.headline_de).filter(Boolean)));
     return (

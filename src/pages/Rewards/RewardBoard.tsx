@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Trophy, Gift, Star, Sparkles, Clock } from 'lucide-react';
+import { Gift, Star, Sparkles, Clock } from 'lucide-react';
 import { useConfig } from '../../contexts/ConfigContext';
 import type { CompletionEntry } from '../../contexts/ConfigContext';
 import { useSecurity } from '../../contexts/SecurityContext';
@@ -143,30 +143,13 @@ const RewardBoard: React.FC = () => {
     };
 
     return (
-        <div className="h-full w-full overflow-y-auto custom-scrollbar relative bg-slate-50 dark:bg-transparent">
+        <div className="h-full w-full overflow-y-auto custom-scrollbar relative">
             {/* Ambient floating stars */}
             {[0, 1, 2, 3, 4, 5, 6].map(i => (
                 <FloatingStar key={i} delay={i * 0.7} left={`${8 + i * 13}%`} />
             ))}
 
-            <div className="relative z-10 max-w-4xl mx-auto px-4 py-6 space-y-6">
-                {/* ── Header ── */}
-                <header className="text-center">
-                    <div className="inline-flex items-center gap-3 mb-1">
-                        <Trophy className="w-9 h-9 text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.4)]" />
-                        <h1
-                            className="text-4xl font-black tracking-wide"
-                            style={{
-                                background: 'linear-gradient(135deg, #fbbf24, #f97316, #ef4444)',
-                                WebkitBackgroundClip: 'text',
-                                WebkitTextFillColor: 'transparent',
-                            }}
-                        >
-                            Belohnungen
-                        </h1>
-                        <Trophy className="w-9 h-9 text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.4)]" />
-                    </div>
-                </header>
+            <div className="relative z-10 max-w-5xl mx-auto px-2 pb-6 space-y-6">
 
                 {/* ── Current Reward Banner ── */}
                 <div className="relative rounded-2xl overflow-hidden border border-yellow-500/30 dark:border-yellow-600/30 bg-gradient-to-br from-amber-50 to-yellow-50 dark:from-yellow-900/20 dark:to-slate-800/40">

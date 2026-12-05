@@ -7,6 +7,11 @@ export default {
     ],
     theme: {
         extend: {
+            // Wandboard: aus 2–3 m lesbar. Kleinste Schrift 13 px, „sm“ 15 px.
+            fontSize: {
+                xs: ['0.8125rem', { lineHeight: '1.15rem' }],
+                sm: ['0.9375rem', { lineHeight: '1.35rem' }],
+            },
             fontFamily: {
                 sans: ['ui-sans-serif', 'system-ui', 'sans-serif', 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji'],
             },

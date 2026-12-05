@@ -101,7 +101,7 @@ const TimetableGrid: React.FC<{
                                     <div className={`text-sm font-bold ${isToday(day) ? 'text-blue-500 dark:text-blue-400' : 'text-slate-600 dark:text-slate-300'}`}>
                                         {format(day, 'EEEEEE', { locale: de })}
                                     </div>
-                                    <div className="text-[10px] text-slate-400 dark:text-slate-500 tabular-nums">
+                                    <div className="text-xs text-slate-400 dark:text-slate-500 tabular-nums">
                                         {format(day, 'dd.MM.')}
                                     </div>
                                 </th>
@@ -115,8 +115,8 @@ const TimetableGrid: React.FC<{
                                 <tr key={slot}>
                                     <td className="pr-2 text-right align-top">
                                         <div className="text-xs font-bold text-slate-600 dark:text-slate-300">{idx + 1}.</div>
-                                        <div className="text-[10px] text-slate-400 dark:text-slate-500 tabular-nums leading-tight">{start}</div>
-                                        <div className="text-[10px] text-slate-400 dark:text-slate-500 tabular-nums leading-tight opacity-70">{end}</div>
+                                        <div className="text-xs text-slate-400 dark:text-slate-500 tabular-nums leading-tight">{start}</div>
+                                        <div className="text-xs text-slate-400 dark:text-slate-500 tabular-nums leading-tight opacity-70">{end}</div>
                                     </td>
                                     {days.map(day => {
                                         const lesson = lessonMap.get(`${format(day, 'yyyy-MM-dd')}_${slot}`);
@@ -129,7 +129,7 @@ const TimetableGrid: React.FC<{
                                                     >
                                                         <div className="text-sm font-bold leading-tight break-words">{lesson.title}</div>
                                                         {lesson.location && (
-                                                            <div className="text-[10px] opacity-80 truncate mt-0.5">{lesson.location}</div>
+                                                            <div className="text-xs opacity-80 truncate mt-0.5">{lesson.location}</div>
                                                         )}
                                                     </div>
                                                 ) : (
@@ -229,10 +229,10 @@ export const SchoolView: React.FC = () => {
     return (
         <div className="h-full flex flex-col gap-4">
             {/* Wochennavigation */}
-            <div className="widget-card flex items-center justify-between bg-slate-200/50 dark:bg-slate-800/50 p-2 rounded-lg border border-slate-300 dark:border-slate-700 flex-none">
+            <div className="ui-card widget-card flex items-center justify-between p-2 flex-none">
                 <button
                     onClick={() => setWeekOffset(o => o - 1)}
-                    className="p-2 px-4 hover:bg-slate-300 dark:hover:bg-slate-700 rounded text-slate-600 dark:text-slate-300 transition-colors flex items-center gap-2"
+                    className="ui-btn"
                 >
                     <ChevronLeft className="w-5 h-5" />
                     <span>Woche</span>
@@ -240,7 +240,7 @@ export const SchoolView: React.FC = () => {
 
                 <button
                     onClick={() => setWeekOffset(defaultOffset)}
-                    className="text-slate-700 dark:text-slate-200 font-medium hover:text-slate-900 dark:hover:text-white transition-colors"
+                    className="text-2xl text-slate-900 dark:text-white font-bold min-h-[48px] px-4"
                 >
                     {weekLabel}
                     <span className="text-slate-400 dark:text-slate-500 ml-2">KW {format(weekStart, 'w', { locale: de })}</span>
@@ -249,7 +249,7 @@ export const SchoolView: React.FC = () => {
                 <div className="flex items-center gap-1">
                     <button
                         onClick={() => setWeekOffset(o => o + 1)}
-                        className="p-2 px-4 hover:bg-slate-300 dark:hover:bg-slate-700 rounded text-slate-600 dark:text-slate-300 transition-colors flex items-center gap-2"
+                        className="ui-btn"
                     >
                         <span>Woche</span>
                         <ChevronRight className="w-5 h-5" />
@@ -283,16 +283,16 @@ export const SchoolView: React.FC = () => {
                     {students.map(student => (
                         <div
                             key={student.calendarId}
-                            className="widget-card bg-slate-200/50 dark:bg-slate-800/50 rounded-xl border border-slate-300 dark:border-slate-700 flex flex-col overflow-hidden shadow-lg backdrop-blur-sm"
+                            className="ui-card widget-card flex flex-col overflow-hidden"
                         >
-                            <div className="p-3 border-b border-slate-300 dark:border-slate-700 bg-white/60 dark:bg-slate-900/60 flex items-center gap-3 flex-none">
+                            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-700 flex items-center gap-3 flex-none">
                                 <div
                                     className="p-2 rounded-full text-white"
                                     style={{ backgroundColor: student.color }}
                                 >
                                     <GraduationCap className="w-5 h-5" />
                                 </div>
-                                <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-wide">{student.name}</h2>
+                                <h2 className="text-2xl font-bold text-slate-900 dark:text-white">{student.name}</h2>
                             </div>
 
                             <div className="flex-1 overflow-y-auto custom-scrollbar p-3">

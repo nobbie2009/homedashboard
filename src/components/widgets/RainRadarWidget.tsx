@@ -168,7 +168,7 @@ export const RainRadarWidget: React.FC = () => {
             <div className="absolute top-0 left-0 z-[1000] pointer-events-none">
                 <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md rounded-br-xl border-r border-b border-slate-200/60 dark:border-slate-700/60">
                     <CloudRain className="w-3.5 h-3.5 text-sky-500" />
-                    <span className="text-[11px] font-semibold text-slate-700 dark:text-white/90">
+                    <span className="text-xs font-semibold text-slate-700 dark:text-white/90">
                         {config.weatherLocation || 'Regenradar'}
                     </span>
                 </div>
@@ -195,7 +195,7 @@ export const RainRadarWidget: React.FC = () => {
                         </div>
                         {/* Time display */}
                         <div className="flex items-center justify-end gap-1.5">
-                            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                            <span className={`text-xs font-bold px-1.5 py-0.5 rounded ${
                                 isPast
                                     ? 'bg-sky-100 text-sky-600 dark:bg-sky-500/20 dark:text-sky-300'
                                     : 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300'

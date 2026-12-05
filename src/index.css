@@ -298,3 +298,51 @@ html.dark[data-design='family'] .media-card {
   box-shadow: 0 0 16px rgba(34, 211, 238, 0.25);
 }
 .hud .leaflet-popup-content { margin: 8px 10px; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+
+/* ============================================================
+   Nachtmodus (hooks/useNightMode): gedimmt und warm eingefärbt.
+   Der Filter liegt auf der ganzen Oberfläche; Overlays wie
+   Türklingel oder Alarm liegen darin und werden mit gedimmt —
+   sie heben den Nachtmodus aber über die Aktivität ohnehin auf.
+   ============================================================ */
+html.night .app-shell {
+  filter: brightness(var(--night-brightness, 0.45)) sepia(0.35) saturate(0.85);
+  transition: filter 1.2s ease;
+}
+.app-shell {
+  transition: filter 0.6s ease;
+}
+
+/* ============================================================
+   Einheitliche Bausteine (gleiche Optik wie die Zeitleiste)
+   ============================================================ */
+@layer components {
+  .ui-card {
+    @apply rounded-2xl bg-white/80 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700;
+  }
+  .ui-btn {
+    @apply inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl font-semibold
+      bg-slate-100 dark:bg-slate-700/60 text-slate-700 dark:text-slate-100
+      hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition;
+  }
+  .ui-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl font-bold
+      bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 hover:opacity-90 active:scale-95 transition;
+  }
+}
+
+/* ------------------------------------------------------------
+   Größere Trefferflächen auf dem Touchscreen: jede Schaltfläche
+   bekommt rundum 6 px unsichtbare Tippfläche dazu, ohne dass sich
+   das Layout verschiebt. So treffen auch kleine Symbol-Knöpfe.
+   ------------------------------------------------------------ */
+@media (pointer: coarse) {
+  .app-shell button:not([class*='absolute']):not([class*='fixed']):not([class*='sticky']) {
+    position: relative;
+  }
+  .app-shell button::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+}

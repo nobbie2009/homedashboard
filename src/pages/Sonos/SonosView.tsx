@@ -359,7 +359,7 @@ const SonosView: React.FC = () => {
                                     style={{ width: `${Math.min(100, (track.position / track.duration) * 100)}%` }}
                                 />
                             </div>
-                            <div className="flex justify-between text-[10px] text-slate-400 mt-1">
+                            <div className="flex justify-between text-xs text-slate-400 mt-1">
                                 <span>{formatDuration(track.position)}</span>
                                 <span>{formatDuration(track.duration)}</span>
                             </div>
@@ -786,7 +786,7 @@ const GroupsTab: React.FC<{
                                             <Speaker className="w-4 h-4 text-slate-400" />
                                             <span className="text-sm text-slate-600 dark:text-slate-300">{member.name}</span>
                                             {member.ip === group.coordinator && (
-                                                <span className="text-[10px] px-1.5 py-0.5 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-full">
+                                                <span className="text-xs px-1.5 py-0.5 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-full">
                                                     Koordinator
                                                 </span>
                                             )}

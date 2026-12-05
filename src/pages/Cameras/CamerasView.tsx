@@ -106,7 +106,7 @@ const SwitchButton: React.FC<{ sw: BoardSwitch; kind: 'light' | 'siren'; onAct: 
         >
             <Icon className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
             <span className="truncate">{compact ? (kind === 'siren' ? 'Sirene' : 'Licht') : sw.name}</span>
-            {!compact && <span className="ml-auto text-[11px] uppercase opacity-80">{sw.available ? (on ? 'an' : 'aus') : 'offline'}</span>}
+            {!compact && <span className="ml-auto text-xs uppercase opacity-80">{sw.available ? (on ? 'an' : 'aus') : 'offline'}</span>}
         </button>
     );
 };
@@ -133,15 +133,15 @@ const CameraTile: React.FC<{
                     : <div className="w-full h-full flex flex-col items-center justify-center text-slate-500"><VideoOff className="w-8 h-8 mb-2" /><span className="text-xs">offline</span></div>}
             </button>
             <div className="absolute top-0 inset-x-0 p-2 flex items-center gap-2 bg-gradient-to-b from-black/80 to-transparent pointer-events-none">
-                <span className="hud-title text-[11px] truncate min-w-0">CAM · {cam.name}</span>
-                {cam.recording && <span className="flex-shrink-0 flex items-center gap-1 text-[10px] font-bold text-red-400"><Circle className="w-2.5 h-2.5 fill-red-500 text-red-500 animate-pulse" />REC</span>}
-                {stale && <span className="text-[10px] font-bold text-amber-400">KEIN BILD</span>}
+                <span className="hud-title text-xs truncate min-w-0">CAM · {cam.name}</span>
+                {cam.recording && <span className="flex-shrink-0 flex items-center gap-1 text-xs font-bold text-red-400"><Circle className="w-2.5 h-2.5 fill-red-500 text-red-500 animate-pulse" />REC</span>}
+                {stale && <span className="text-xs font-bold text-amber-400">KEIN BILD</span>}
                 {recent && (
-                    <span className={clsx('flex-shrink-0 whitespace-nowrap flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/70 text-[10px] font-bold', recent.active && 'hud-blink')} style={{ color: labelColor(recent.label) }}>
+                    <span className={clsx('flex-shrink-0 whitespace-nowrap flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/70 text-xs font-bold', recent.active && 'hud-blink')} style={{ color: labelColor(recent.label) }}>
                         <LabelIcon label={recent.label} className="w-3 h-3" />{labelDe(recent.label).toUpperCase()} · {recent.active ? 'JETZT' : ago(recent.start)}
                     </span>
                 )}
-                <span className="ml-auto flex-shrink-0 text-[11px] font-mono text-white/70">{new Date(now).toLocaleTimeString('de-DE')}</span>
+                <span className="ml-auto flex-shrink-0 text-xs font-mono text-white/70">{new Date(now).toLocaleTimeString('de-DE')}</span>
             </div>
             <div className="absolute bottom-0 inset-x-0 p-2 flex items-center gap-1.5 bg-gradient-to-t from-black/80 to-transparent">
                 {lights.map(l => <SwitchButton key={l.entityId} sw={l} kind="light" compact onAct={(sw, on) => onSwitch(sw, on, 'light')} />)}
@@ -394,7 +394,7 @@ export const CamerasView: React.FC = () => {
                                         {hiddenCams.map(h => (
                                             <button key={h.entityId} onClick={() => showCam(h.entityId)} className="hud-btn px-3 py-2 text-sm flex items-center gap-2">
                                                 <Eye className="w-4 h-4" /> {h.name} einblenden
-                                                {!h.available && <span className="text-[10px] text-amber-300">offline</span>}
+                                                {!h.available && <span className="text-xs text-amber-300">offline</span>}
                                             </button>
                                         ))}
                                     </div>
@@ -434,11 +434,11 @@ export const CamerasView: React.FC = () => {
                                     <span className="min-w-0 text-left">
                                         <span className="block truncate">{a.name}</span>
                                         {a.description && (
-                                            <span className={clsx('block text-[11px] font-normal normal-case tracking-normal leading-snug whitespace-normal',
+                                            <span className={clsx('block text-xs font-normal normal-case tracking-normal leading-snug whitespace-normal',
                                                 a.critical ? 'text-white/85' : 'text-cyan-200/70')}>{a.description}</span>
                                         )}
                                     </span>
-                                    {a.critical && <span className="ml-auto flex-shrink-0 text-[10px] font-normal normal-case tracking-normal opacity-80">PIN</span>}
+                                    {a.critical && <span className="ml-auto flex-shrink-0 text-xs font-normal normal-case tracking-normal opacity-80">PIN</span>}
                                 </button>
                             ))}
                             {editing && (
@@ -446,7 +446,7 @@ export const CamerasView: React.FC = () => {
                                     <div className="hud-title flex items-center gap-1"><Info className="w-3.5 h-3.5" /> Knöpfe beschriften</div>
                                     {ctl.actions.map(a => (
                                         <div key={a.entityId} className="space-y-1">
-                                            <div className="text-[10px] font-mono text-cyan-200/50">{a.entityId}</div>
+                                            <div className="text-xs font-mono text-cyan-200/50">{a.entityId}</div>
                                             <input defaultValue={a.name} placeholder="Name"
                                                 className="w-full bg-black/40 border border-cyan-500/30 rounded-lg px-2 py-1.5 text-sm text-white"
                                                 onBlur={e => {
@@ -474,7 +474,7 @@ export const CamerasView: React.FC = () => {
                         <section className="space-y-2">
                             <div className="flex items-center justify-between">
                                 <h3 className="hud-title">Flutlicht</h3>
-                                <button onClick={() => allLights(!anyLightOn)} className="hud-btn px-2 py-0.5 text-[10px]">
+                                <button onClick={() => allLights(!anyLightOn)} className="hud-btn px-2 py-0.5 text-xs">
                                     {anyLightOn ? 'alle aus' : 'alle an'}
                                 </button>
                             </div>
@@ -550,7 +550,7 @@ export const CamerasView: React.FC = () => {
                                     <button key={ev.id} onClick={() => setDetail(ev)}
                                         className={clsx('flex-shrink-0 w-32 rounded-md overflow-hidden border bg-black text-left', ev.active ? 'border-red-500' : 'border-cyan-500/30')}>
                                         <img src={frigateMediaUrl(ev.id, 'thumbnail', deviceId)} alt="" className="w-full h-16 object-cover" />
-                                        <div className="px-1.5 py-0.5 text-[10px] font-bold" style={{ color: labelColor(ev.label) }}>
+                                        <div className="px-1.5 py-0.5 text-xs font-bold" style={{ color: labelColor(ev.label) }}>
                                             {labelDe(ev.label).toUpperCase()} · <span className="text-cyan-200/80 font-normal">{ago(ev.start)}</span>
                                         </div>
                                     </button>

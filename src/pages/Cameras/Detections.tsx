@@ -97,14 +97,14 @@ export const DetectionStrip: React.FC<{
             <div className="flex items-center gap-2 mb-2">
                 <ScanEye className="w-4 h-4 text-cyan-300" />
                 <h3 className="hud-title">KI-Erkennungen · Frigate</h3>
-                <span className="text-[10px] text-cyan-200/60">
+                <span className="text-xs text-cyan-200/60">
                     {lastHour.length} in der letzten Stunde
                     {labels.map(l => ` · ${lastHour.filter(e => e.label === l).length} ${labelDe(l)}`).join('')}
                 </span>
                 <div className="ml-auto flex gap-1">
                     {['all', ...labels].map(l => (
                         <button key={l} onClick={() => setFilter(l)}
-                            className={clsx('hud-btn px-2 py-0.5 text-[10px]', filter === l && 'bg-cyan-500/30 text-white')}>
+                            className={clsx('hud-btn px-2 py-0.5 text-xs', filter === l && 'bg-cyan-500/30 text-white')}>
                             {l === 'all' ? 'Alle' : labelDe(l)}
                         </button>
                     ))}
@@ -117,12 +117,12 @@ export const DetectionStrip: React.FC<{
                         className={clsx('relative flex-shrink-0 w-44 rounded-md overflow-hidden border bg-black text-left active:scale-95 transition',
                             ev.active ? 'border-red-500 shadow-[0_0_14px_rgba(244,63,94,.6)]' : 'border-cyan-500/25 hover:border-cyan-400')}>
                         <img src={frigateMediaUrl(ev.id, 'thumbnail', deviceId)} alt="" loading="lazy" className="w-full h-24 object-cover" />
-                        <div className="absolute top-1 left-1 flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/70 text-[10px] font-bold" style={{ color: labelColor(ev.label) }}>
+                        <div className="absolute top-1 left-1 flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/70 text-xs font-bold" style={{ color: labelColor(ev.label) }}>
                             <LabelIcon label={ev.label} className="w-3 h-3" />{labelDe(ev.label).toUpperCase()}
                             {ev.score !== null && <span className="text-white/70 font-normal">{ev.score}%</span>}
                         </div>
-                        {ev.active && <span className="absolute top-1 right-1 text-[9px] font-bold text-red-400 hud-blink">● LIVE</span>}
-                        <div className="px-1.5 py-1 text-[10px] leading-tight">
+                        {ev.active && <span className="absolute top-1 right-1 text-xs font-bold text-red-400 hud-blink">● LIVE</span>}
+                        <div className="px-1.5 py-1 text-xs leading-tight">
                             <div className="text-cyan-100 truncate">{camName(ev)}{ev.subLabel ? ` · ${ev.subLabel}` : ''}</div>
                             <div className="text-cyan-400/70">{ev.start ? new Date(ev.start).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : ''} · {ago(ev.start, now)}</div>
                         </div>

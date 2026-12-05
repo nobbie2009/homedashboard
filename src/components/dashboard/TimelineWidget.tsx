@@ -1,4 +1,5 @@
 import React from 'react';
+import { Skeleton } from '../../components/Skeleton';
 import { format, differenceInMinutes } from 'date-fns';
 import { Cake, MapPin, CalendarCheck } from 'lucide-react';
 import { useGoogleEvents, occursOnDay, CalendarEvent } from '../../hooks/useGoogleEvents';
@@ -49,7 +50,7 @@ export const TimelineWidget: React.FC = () => {
             ) : error ? (
                 <div className="text-red-500 text-sm">Fehler: {error}</div>
             ) : loading && today.length === 0 ? (
-                <div className="text-slate-400 animate-pulse">Lade Termine …</div>
+                <div className="space-y-3 w-full"><Skeleton className="h-6 w-2/3" /><Skeleton className="h-6 w-1/2" /><Skeleton className="h-6 w-3/4" /></div>
             ) : (
                 <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 space-y-1.5">
                     {allDay.map(e => (

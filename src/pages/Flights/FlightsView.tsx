@@ -179,11 +179,11 @@ export const FlightsView: React.FC = () => {
                             ].map(({ c, l }) => (
                                 <div key={l} className="flex items-center gap-1">
                                     <span className="w-2.5 h-2.5 rounded-sm" style={{ background: c }} />
-                                    <span className="text-[10px] text-slate-500 dark:text-slate-400">{l} ft</span>
+                                    <span className="text-xs text-slate-500 dark:text-slate-400">{l} ft</span>
                                 </div>
                             ))}
                         </div>
-                        <div className="text-[9px] text-slate-400 dark:text-slate-600 bg-white/70 dark:bg-slate-900/70 px-1.5 py-0.5 rounded">
+                        <div className="text-xs text-slate-400 dark:text-slate-600 bg-white/70 dark:bg-slate-900/70 px-1.5 py-0.5 rounded">
                             Karte © OpenStreetMap / CARTO · Flugdaten {data?.source || 'ADS-B'}
                         </div>
                     </div>
@@ -300,10 +300,10 @@ export const FlightsView: React.FC = () => {
                                 <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-100 w-16 truncate shrink-0">
                                     {f.callsign || f.registration || f.hex}
                                 </span>
-                                <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
                                     {f.aircraftType || '—'}
                                 </span>
-                                <span className="ml-auto text-[11px] text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+                                <span className="ml-auto text-xs text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
                                     {f.distanceKm} km
                                 </span>
                             </button>

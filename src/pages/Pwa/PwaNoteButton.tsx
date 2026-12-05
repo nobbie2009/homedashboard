@@ -143,7 +143,7 @@ export const PwaNoteButton: React.FC = () => {
                         rows={5}
                         className="w-full text-base p-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:outline-none resize-none"
                     />
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-xs text-slate-400">
                         {draft.length} Zeichen
                         {note?.updatedAt ? ` · zuletzt aktualisiert ${new Date(note.updatedAt).toLocaleString('de-DE')}` : ''}
                     </div>

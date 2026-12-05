@@ -8,8 +8,6 @@ import {
     NotesBoard,
     StatusView,
     SchoolView,
-    ChoresView,
-    RewardBoard,
     SmartHomeView,
     SonosView,
     AdminSettings,
@@ -17,13 +15,14 @@ import {
     CamerasView,
     LageBoardView,
     NotfallView,
-    TaschengeldView,
     PwaApp
 } from './pages';
 
 import { SecurityProvider, useSecurity } from './contexts/SecurityContext';
 import AccessDenied from './pages/AccessDenied';
 import { PwaUpdatePrompt } from './components/PwaUpdatePrompt';
+import { DialogHost } from './components/ui/ConfirmDialog';
+import FamilyView from './pages/Family/FamilyView';
 
 function SecurityGate({ children }: { children: React.ReactNode }) {
     const { deviceStatus } = useSecurity();
@@ -42,6 +41,7 @@ function App() {
     return (
         <>
         <PwaUpdatePrompt />
+        <DialogHost />
         <SecurityProvider>
             <ConfigProvider>
                 <KioskProvider>
@@ -54,9 +54,11 @@ function App() {
                                     <Route path="notes" element={<NotesBoard />} />
                                     <Route path="status" element={<StatusView />} />
                                     <Route path="school" element={<SchoolView />} />
-                                    <Route path="chores" element={<ChoresView />} />
-                                    <Route path="rewards" element={<RewardBoard />} />
-                                    <Route path="taschengeld" element={<TaschengeldView />} />
+                                    <Route path="familie" element={<FamilyView />} />
+                                    {/* alte Adressen führen in den Bereich Familie */}
+                                    <Route path="chores" element={<Navigate to="/familie?tab=aufgaben" replace />} />
+                                    <Route path="rewards" element={<Navigate to="/familie?tab=sterne" replace />} />
+                                    <Route path="taschengeld" element={<Navigate to="/familie?tab=taschengeld" replace />} />
                                     <Route path="smarthome" element={<SmartHomeView />} />
                                     <Route path="sonos" element={<SonosView />} />
                                     <Route path="flights" element={<FlightsView />} />

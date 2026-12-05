@@ -42,7 +42,7 @@ const IndicatorRow: React.FC<{ ind: LageIndicator; color: string }> = ({ ind, co
             <Dots points={ind.points} color={color} />
             <span className="font-medium text-slate-700 dark:text-slate-200 text-sm">{ind.label}</span>
             {ind.learning && (
-                <span className="text-[10px] uppercase tracking-wide text-slate-400 border border-slate-400/40 rounded px-1">Lernphase</span>
+                <span className="text-xs uppercase tracking-wide text-slate-400 border border-slate-400/40 rounded px-1">Lernphase</span>
             )}
             <span className="ml-auto text-xs tabular-nums text-slate-400">{fmt(ind.points)} P.</span>
         </div>
@@ -175,7 +175,7 @@ export const LageWidget: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
             {/* Stufe */}
             <div className={`rounded-xl ${st.soft} ring-2 ${st.ring} p-3 flex items-center gap-4`}>
                 <div className={`${st.bg} ${level <= 2 ? 'animate-pulse' : ''} text-white rounded-xl w-20 h-20 flex flex-col items-center justify-center flex-shrink-0 shadow`}>
-                    <span className="text-[11px] font-bold tracking-widest">LAGE</span>
+                    <span className="text-xs font-bold tracking-widest">LAGE</span>
                     <span className="text-4xl font-black leading-none">{level}</span>
                 </div>
                 <div className="min-w-0">
@@ -255,7 +255,7 @@ export const LageWidget: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
                     <Calculation s={s} />
                 </div>
 
-                <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-400">
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-400">
                     {Object.entries(s.sources || {}).map(([k, v]) => (
                         <span key={k} className="flex items-center gap-1" title={v.error || undefined}>
                             <span className={`w-1.5 h-1.5 rounded-full ${v.ok ? 'bg-emerald-500' : 'bg-red-500'}`} />
@@ -265,7 +265,7 @@ export const LageWidget: React.FC<{ onClose?: () => void }> = ({ onClose }) => {
                 </div>
             </div>
 
-            <div className="text-[11px] text-slate-400 mt-2 border-t border-slate-300/50 dark:border-slate-700/50 pt-1.5">
+            <div className="text-xs text-slate-400 mt-2 border-t border-slate-300/50 dark:border-slate-700/50 pt-1.5">
                 Eigene Einschätzung – keine amtliche Warnung. Maßgeblich sind NINA, Sirenen und Cell Broadcast.
             </div>
         </div>
